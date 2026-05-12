@@ -8335,6 +8335,21 @@
     }
   </style>
 </head>
+  <script>
+  (function () {
+    function ask() {
+      if (!window.Capacitor || !window.Capacitor.isNativePlatform()) return;
+      if (localStorage.getItem('loc_asked')) return;
+      var Geo = window.Capacitor.Plugins.Geolocation;
+      if (!Geo) return;
+      localStorage.setItem('loc_asked', '1');
+      Geo.requestPermissions({ permissions: ['location'] });
+    }
+    document.readyState === 'loading'
+      ? document.addEventListener('DOMContentLoaded', ask)
+      : ask();
+  })();
+</script>
 
 <body>
 
