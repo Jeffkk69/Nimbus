@@ -9004,7 +9004,6 @@
       { id: 'forecast', icon: '📅', label: 'Daily' },
       { id: 'sunrise', icon: '🌅', label: 'Sun' },
       { id: 'moon', icon: '🌙', label: 'Moon Phase' },
-      { id: 'precip', icon: '🌧', label: 'Precipitation' },
       { id: 'radar', icon: '🗺', label: 'Radar Map' },
       { id: 'marine', icon: '🌊', label: 'Marine Forecast' },
     ];
@@ -9410,7 +9409,6 @@
       save();
       applyThemeVars(id);
       updateBG();
-      renderAll();
       if (document.getElementById('bg-theme-grid')) renderBgThemeTiles();
       const names = { live: 'Live Weather', midnight: 'Midnight', abyss: 'Abyss', ember: 'Ember', slate: 'Slate', forest: 'Forest', galaxy: 'Galaxy', obsidian: 'Obsidian', amethyst: 'Amethyst', rose: 'Rose', azure: 'Azure', petal: 'Petal', silver: 'Silver', meadow: 'Meadow', lavender: 'Lavender', peach: 'Peach' };
       showToast('Theme: ' + (names[id] || id));
@@ -11211,25 +11209,22 @@
       updateBG();
       updateTimeOfDay();
       initCardReveal();
-      renderFavList();
-      renderLocDots();
-      if (ST.map) renderFavMarkers();
-      // Cache weather data for offline use
-      cacheWxData(ST.wx);
-      // Prime the fav weather cache for the current location
-      if (ST.loc && ST.wx && ST.wx.current_weather) {
-        const cw = ST.wx.current_weather;
-        setFavWxCached(ST.loc.lat, ST.loc.lon, {
-          tempC: cw.temperature,
-          icon: wmo(cw.weathercode, cw.is_day).icon
-        });
-      }
-      // Save last-used location so next launch starts instantly (only for GPS-based locations, not favorites)
-      if (ST.loc && ST.loc.isGps) saveLastLocation(ST.loc);
-      // AQI is now fetched in parallel inside loadWX -- renderAQICard called there
-
-      // Animate compass on open
-      animateCompass();
+      // Defer non-critical work so the painted UI is visible first
+      setTimeout(function() {
+        renderFavList();
+        renderLocDots();
+        if (ST.map) renderFavMarkers();
+        cacheWxData(ST.wx);
+        if (ST.loc && ST.wx && ST.wx.current_weather) {
+          const cw = ST.wx.current_weather;
+          setFavWxCached(ST.loc.lat, ST.loc.lon, {
+            tempC: cw.temperature,
+            icon: wmo(cw.weathercode, cw.is_day).icon
+          });
+        }
+        if (ST.loc && ST.loc.isGps) saveLastLocation(ST.loc);
+        animateCompass();
+      }, 80);
     }
 
     function renderHero() {
@@ -17362,7 +17357,7 @@
         if (!ST.cfg.hiddenCards.includes(id)) ST.cfg.hiddenCards.push(id);
       }
       save();
-      renderAll();
+      renderDetails();
     }
 
     function initCardDrag(list) {
@@ -17466,7 +17461,7 @@
       if (!list) return;
       ST.cfg.cards = [...list.querySelectorAll('.csort-item')].map(i => i.dataset.id);
       save();
-      renderAll();
+      renderDetails();
     }
 
     function buildPillSortList() {
@@ -17626,10 +17621,12 @@
       btn.closest('.seg').querySelectorAll('.seg-b').forEach(b => b.classList.remove('on'));
       btn.classList.add('on');
       save();
-      renderAll();
-      if (k === 'refreshMin') setupRefresh();
-      if (k === 'bgStyle') updateBG();
-      if (k === 'wxModel') loadWX();
+      if (k === 'refreshMin') { setupRefresh(); return; }
+      if (k === 'wxModel')    { loadWX(); return; }
+      if (k === 'bgStyle')    { updateBG(); return; }
+      // Units / format / forecast-days -- only repaint what changed
+      renderHero();
+      renderDetails();
     }
 
     function setTog(k, v) {
@@ -17696,7 +17693,7 @@
     function cycleTempUnit() {
       const us = ['F', 'C'];
       ST.cfg.tempUnit = us[(us.indexOf(ST.cfg.tempUnit) + 1) % 2];
-      save(); renderAll();
+      save(); renderHero(); renderDetails();
     }
 
     /* =============================================================
