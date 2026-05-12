@@ -8989,7 +8989,7 @@
         homeLocation: null, cardHue: 0, cardColor: '', owmApiKey: '',
         notifTemp: false,
         mapLayers: { basemapLight: false, wind: true, cloud: false, hurricane: false, precipitation_new: false, rain_new: false, temp_new: false, wind_new: false, pressure_new: false, nws_alerts: false, nws_warnings: false },
-        cards: ['hourly', 'forecast', 'wind', 'humidity', 'uv', 'aqi', 'pressure', 'visibility', 'dewpoint', 'sunrise', 'moon', 'precip', 'cloudcover', 'feels', 'radar', 'marine'],
+        cards: ['hourly', 'forecast', 'wind', 'humidity', 'uv', 'aqi', 'pressure', 'visibility', 'dewpoint', 'sunrise', 'moon', 'cloudcover', 'feels', 'radar', 'marine'],
         hiddenCards: [],
         pills: ['temp', 'wind', 'humidity', 'visibility', 'dewpoint', 'pressure', 'cloud', 'uv'],
         hiddenPills: [],
@@ -17704,7 +17704,7 @@
           ST.cfg.cards = (ST.cfg.cards || []).filter(id => id !== 'conditions');
           if (!ST.cfg.hiddenCards) ST.cfg.hiddenCards = [];
           if (!ST.cfg.mapLayers) ST.cfg.mapLayers = { basemapLight: false, wind: true, cloud: false, hurricane: false, precipitation_new: false, rain_new: false, temp_new: false, wind_new: false, pressure_new: false, nws_alerts: false, nws_warnings: false };
-          const defaultCards = ['hourly', 'forecast', 'wind', 'humidity', 'uv', 'aqi', 'pressure', 'visibility', 'dewpoint', 'sunrise', 'moon', 'precip', 'cloudcover', 'feels', 'radar', 'marine'];
+          const defaultCards = ['hourly', 'forecast', 'wind', 'humidity', 'uv', 'aqi', 'pressure', 'visibility', 'dewpoint', 'sunrise', 'moon', 'cloudcover', 'feels', 'radar', 'marine'];
           for (const id of defaultCards) {
             if (!ST.cfg.cards.includes(id)) ST.cfg.cards.push(id);
           }
