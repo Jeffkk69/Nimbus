@@ -11509,7 +11509,7 @@
             case 'dewpoint': return h.dew_point_2m ? (h.dew_point_2m[i] || 0) : 0;
             case 'pressure': return h.surface_pressure ? (h.surface_pressure[i] || 1013) : 1013;
             case 'heat_index': { const _hi = calcHeatIndex(h.temperature_2m[i], h.relative_humidity_2m ? h.relative_humidity_2m[i] : null); return _hi !== null ? _hi : h.temperature_2m[i]; }
-            case 'rain': return h.precipitation ? (h.precipitation[i] || 0) : 0;
+            case 'rain': return h.precipitation_probability ? (h.precipitation_probability[i] || 0) : (h.precipitation ? (h.precipitation[i] || 0) : 0);
             default: return h.temperature_2m[i];
           }
         })();
@@ -11520,31 +11520,43 @@
       el.innerHTML = '';
       el.appendChild(frag);
 
-      // Compute bar heights across all rendered items
-      const allHrItems = el.querySelectorAll('.hr-item');
-      if (allHrItems.length > 0) {
-        const hrVals = Array.from(allHrItems).map(function(d) { return d._hrRawVal || 0; });
-        const hrMin = Math.min.apply(null, hrVals);
-        const hrMax = Math.max.apply(null, hrVals);
-        const hrRange = hrMax - hrMin || 1;
-        const BAR_MAX_H = 82;
-        const BAR_MIN_H = 10;
-        allHrItems.forEach(function(d) {
-          const bar = d.querySelector('.hr-bar');
-          if (bar) {
-            const hpx = BAR_MIN_H + ((d._hrRawVal - hrMin) / hrRange) * (BAR_MAX_H - BAR_MIN_H);
-            // Apply temperature-based color the same way daily bars do
-            const _colorStyle = tempToRangeBarStyle(d._hrTempC != null ? d._hrTempC : 20);
-            bar.setAttribute('style', 'height:' + hpx.toFixed(1) + 'px;' + _colorStyle);
-            // Position label just above the bar top (bar top = 90 - hpx from wrap top)
-            const valLbl = d.querySelector('.hr-val-above');
-            if (valLbl) {
-              valLbl.style.bottom = (hpx + 10) + 'px';
-              valLbl.style.top = 'auto';
-            }
+      // Use rAF so WebView has fully processed the DOM before computing bar heights.
+      // Also avoids Array.from(NodeList) and NodeList.forEach which can fail on
+      // older Android WebView -- use a plain for-loop on the NodeList instead.
+      requestAnimationFrame(function() {
+        var allHrItems = el.querySelectorAll('.hr-item');
+        var count = allHrItems.length;
+        if (count === 0) return;
+
+        var BAR_MAX_H = 82;
+        var BAR_MIN_H = 10;
+
+        // Collect raw values -- guard against undefined / NaN / null
+        var hrVals = [];
+        for (var _i = 0; _i < count; _i++) {
+          var _v = allHrItems[_i]._hrRawVal;
+          hrVals.push((_v != null && isFinite(_v)) ? _v : 0);
+        }
+        var hrMin = Math.min.apply(null, hrVals);
+        var hrMax = Math.max.apply(null, hrVals);
+        var hrRange = (hrMax - hrMin) || 1;
+
+        for (var _j = 0; _j < count; _j++) {
+          var _d = allHrItems[_j];
+          var bar = _d.querySelector('.hr-bar');
+          if (!bar) continue;
+          var rawVal = isFinite(hrVals[_j]) ? hrVals[_j] : hrMin;
+          var hpx = BAR_MIN_H + ((rawVal - hrMin) / hrRange) * (BAR_MAX_H - BAR_MIN_H);
+          if (!isFinite(hpx) || hpx < BAR_MIN_H) hpx = BAR_MIN_H;
+          var _colorStyle = tempToRangeBarStyle(_d._hrTempC != null ? _d._hrTempC : 20);
+          bar.setAttribute('style', 'height:' + hpx.toFixed(1) + 'px;' + _colorStyle);
+          var valLbl = _d.querySelector('.hr-val-above');
+          if (valLbl) {
+            valLbl.style.bottom = (hpx + 10) + 'px';
+            valLbl.style.top = 'auto';
           }
-        });
-      }
+        }
+      });
     }
 
     function dailyForecastText(d, i) {
