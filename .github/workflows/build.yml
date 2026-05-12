@@ -31,7 +31,7 @@ jobs:
         run: npx cap add android
 
       - name: Generate app icon
-        run: npx @capacitor/assets generate --android
+        run: npx @capacitor/assets generate --android --iconPath icon.png
 
       - name: Add location permissions to AndroidManifest
         run: |
