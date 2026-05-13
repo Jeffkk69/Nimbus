@@ -139,6 +139,39 @@
       font-weight: 500 !important;
     }
 
+    .hr-sun-block {
+      position: absolute;
+      top: 100%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1.1;
+      margin-top: 2px;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .hr-sun-marker {
+      font-size: 13px;
+      line-height: 1.2;
+    }
+
+    .hr-sun-time {
+      font-size: 11px !important;
+      font-weight: 600 !important;
+      color: rgba(255,255,255,0.65);
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .hr-sun-emoji {
+      font-size: 18px;
+      line-height: 1.2;
+      margin-top: 3px;
+      text-align: center;
+    }
+
     .hr-metric-val {
       font-size: 17px !important;
       font-weight: 600 !important;
@@ -559,6 +592,8 @@
       --bg-a: #c8d8ec;
       --bg-b: #dce8f4;
       --bg-c: #c8d8ec;
+      --accent: #1a56c4;
+      --accent2: rgba(26, 86, 196, 0.65);
       --text-1: rgba(10, 20, 50, 0.95);
       --text-2: rgba(10, 20, 50, 0.58);
       --text-3: rgba(10, 20, 50, 0.33);
@@ -641,37 +676,191 @@
       --bg-a: #b8d4ee;
       --bg-b: #d8ecfc;
       --bg-c: #b8d4ee;
+      --text-1: rgba(10, 25, 55, 0.92);
+      --text-2: rgba(10, 25, 55, 0.60);
+      --text-3: rgba(10, 25, 55, 0.38);
+      --card-bg: rgba(255, 255, 255, 0.42);
+      --card-border: rgba(0, 0, 0, 0.10);
     }
 
     body.bg-petal {
       --bg-a: #f8ccd6;
       --bg-b: #fde4ea;
       --bg-c: #f8ccd6;
+      --text-1: rgba(50, 10, 25, 0.92);
+      --text-2: rgba(50, 10, 25, 0.60);
+      --text-3: rgba(50, 10, 25, 0.38);
+      --card-bg: rgba(255, 255, 255, 0.42);
+      --card-border: rgba(0, 0, 0, 0.10);
     }
 
     body.bg-silver {
       --bg-a: #cdd8e8;
       --bg-b: #e0e8f4;
       --bg-c: #cdd8e8;
+      --text-1: rgba(15, 20, 35, 0.92);
+      --text-2: rgba(15, 20, 35, 0.60);
+      --text-3: rgba(15, 20, 35, 0.38);
+      --card-bg: rgba(255, 255, 255, 0.42);
+      --card-border: rgba(0, 0, 0, 0.10);
     }
 
     body.bg-meadow {
       --bg-a: #bcdfc4;
       --bg-b: #d6f0db;
       --bg-c: #bcdfc4;
+      --text-1: rgba(10, 35, 15, 0.92);
+      --text-2: rgba(10, 35, 15, 0.60);
+      --text-3: rgba(10, 35, 15, 0.38);
+      --card-bg: rgba(255, 255, 255, 0.42);
+      --card-border: rgba(0, 0, 0, 0.10);
     }
 
     body.bg-lavender {
       --bg-a: #d8cff2;
       --bg-b: #eae4fa;
       --bg-c: #d8cff2;
+      --text-1: rgba(30, 15, 60, 0.92);
+      --text-2: rgba(30, 15, 60, 0.60);
+      --text-3: rgba(30, 15, 60, 0.38);
+      --card-bg: rgba(255, 255, 255, 0.42);
+      --card-border: rgba(0, 0, 0, 0.10);
     }
 
     body.bg-peach {
       --bg-a: #fad4b4;
       --bg-b: #fee8d4;
       --bg-c: #fad4b4;
+      --text-1: rgba(55, 20, 5, 0.92);
+      --text-2: rgba(55, 20, 5, 0.60);
+      --text-3: rgba(55, 20, 5, 0.38);
+      --card-bg: rgba(255, 255, 255, 0.42);
+      --card-border: rgba(0, 0, 0, 0.10);
     }
+
+    /* ============================================================
+       LIGHT THEME — override hardcoded white text colours
+       (flat selectors for Android WebView compatibility)
+       ============================================================ */
+
+    /* Hourly bar value label above bar */
+    body.bg-azure .hr-val-above, body.bg-petal .hr-val-above, body.bg-silver .hr-val-above,
+    body.bg-meadow .hr-val-above, body.bg-lavender .hr-val-above, body.bg-peach .hr-val-above,
+    body.wt-snow .hr-val-above { color: var(--text-1) !important; }
+
+    body.bg-azure .hr-sub-above, body.bg-petal .hr-sub-above, body.bg-silver .hr-sub-above,
+    body.bg-meadow .hr-sub-above, body.bg-lavender .hr-sub-above, body.bg-peach .hr-sub-above,
+    body.wt-snow .hr-sub-above { color: var(--text-2) !important; }
+
+    /* Hourly time labels */
+    body.bg-azure .hr-time, body.bg-petal .hr-time, body.bg-silver .hr-time,
+    body.bg-meadow .hr-time, body.bg-lavender .hr-time, body.bg-peach .hr-time,
+    body.wt-snow .hr-time { color: var(--text-2) !important; }
+
+    body.bg-azure .hr-sun-time, body.bg-petal .hr-sun-time, body.bg-silver .hr-sun-time,
+    body.bg-meadow .hr-sun-time, body.bg-lavender .hr-sun-time, body.bg-peach .hr-sun-time,
+    body.wt-snow .hr-sun-time { color: var(--text-2) !important; }
+
+    /* Hourly temp column */
+    body.bg-azure .hr-temp, body.bg-petal .hr-temp, body.bg-silver .hr-temp,
+    body.bg-meadow .hr-temp, body.bg-lavender .hr-temp, body.bg-peach .hr-temp,
+    body.wt-snow .hr-temp { color: var(--text-1) !important; }
+
+    /* Day-divider inside hourly scroll */
+    body.bg-azure .hr-day-divider, body.bg-petal .hr-day-divider, body.bg-silver .hr-day-divider,
+    body.bg-meadow .hr-day-divider, body.bg-lavender .hr-day-divider, body.bg-peach .hr-day-divider,
+    body.wt-snow .hr-day-divider { border-left-color: rgba(0,0,0,0.12) !important; }
+
+    body.bg-azure .hr-day-divider-date, body.bg-petal .hr-day-divider-date, body.bg-silver .hr-day-divider-date,
+    body.bg-meadow .hr-day-divider-date, body.bg-lavender .hr-day-divider-date, body.bg-peach .hr-day-divider-date,
+    body.wt-snow .hr-day-divider-date { color: var(--text-3) !important; }
+
+    /* Daily hi/lo */
+    body.bg-azure .day-hi, body.bg-petal .day-hi, body.bg-silver .day-hi,
+    body.bg-meadow .day-hi, body.bg-lavender .day-hi, body.bg-peach .day-hi,
+    body.wt-snow .day-hi { color: var(--text-1) !important; }
+
+    body.bg-azure .day-lo, body.bg-petal .day-lo, body.bg-silver .day-lo,
+    body.bg-meadow .day-lo, body.bg-lavender .day-lo, body.bg-peach .day-lo,
+    body.wt-snow .day-lo { color: var(--text-2) !important; }
+
+    body.bg-azure .day-range-wrap, body.bg-petal .day-range-wrap, body.bg-silver .day-range-wrap,
+    body.bg-meadow .day-range-wrap, body.bg-lavender .day-range-wrap, body.bg-peach .day-range-wrap,
+    body.wt-snow .day-range-wrap { background: rgba(0,0,0,0.10) !important; }
+
+    /* Day-detail hourly expand */
+    body.bg-azure .day-hr-time, body.bg-petal .day-hr-time, body.bg-silver .day-hr-time,
+    body.bg-meadow .day-hr-time, body.bg-lavender .day-hr-time, body.bg-peach .day-hr-time,
+    body.wt-snow .day-hr-time { color: var(--text-2) !important; }
+
+    body.bg-azure .day-hr-temp, body.bg-petal .day-hr-temp, body.bg-silver .day-hr-temp,
+    body.bg-meadow .day-hr-temp, body.bg-lavender .day-hr-temp, body.bg-peach .day-hr-temp,
+    body.wt-snow .day-hr-temp { color: var(--text-1) !important; }
+
+    /* "NOW" pill labels */
+    body.bg-azure .day-hourly-bar-item-stacked.is-now::before, body.bg-petal .day-hourly-bar-item-stacked.is-now::before, body.bg-silver .day-hourly-bar-item-stacked.is-now::before,
+    body.bg-meadow .day-hourly-bar-item-stacked.is-now::before, body.bg-lavender .day-hourly-bar-item-stacked.is-now::before, body.bg-peach .day-hourly-bar-item-stacked.is-now::before,
+    body.wt-snow .day-hourly-bar-item-stacked.is-now::before,
+    body.bg-azure .day-hourly-bar-item.is-now::before, body.bg-petal .day-hourly-bar-item.is-now::before, body.bg-silver .day-hourly-bar-item.is-now::before,
+    body.bg-meadow .day-hourly-bar-item.is-now::before, body.bg-lavender .day-hourly-bar-item.is-now::before, body.bg-peach .day-hourly-bar-item.is-now::before,
+    body.wt-snow .day-hourly-bar-item.is-now::before,
+    body.bg-azure .pb-col-now::before, body.bg-petal .pb-col-now::before, body.bg-silver .pb-col-now::before,
+    body.bg-meadow .pb-col-now::before, body.bg-lavender .pb-col-now::before, body.bg-peach .pb-col-now::before,
+    body.wt-snow .pb-col-now::before { color: var(--text-1) !important; }
+
+    /* Compass — wind speed text */
+    body.bg-azure .compass-wind-speed, body.bg-petal .compass-wind-speed, body.bg-silver .compass-wind-speed,
+    body.bg-meadow .compass-wind-speed, body.bg-lavender .compass-wind-speed, body.bg-peach .compass-wind-speed,
+    body.wt-snow .compass-wind-speed { color: var(--text-1) !important; }
+
+    body.bg-azure .compass-center-text, body.bg-petal .compass-center-text, body.bg-silver .compass-center-text,
+    body.bg-meadow .compass-center-text, body.bg-lavender .compass-center-text, body.bg-peach .compass-center-text,
+    body.wt-snow .compass-center-text { color: var(--text-1) !important; }
+
+    /* Compass SVG — ring & ticks */
+    body.bg-azure .compass-ring, body.bg-petal .compass-ring, body.bg-silver .compass-ring,
+    body.bg-meadow .compass-ring, body.bg-lavender .compass-ring, body.bg-peach .compass-ring,
+    body.wt-snow .compass-ring { stroke: rgba(0,0,0,0.15) !important; }
+
+    body.bg-azure .compass-tick, body.bg-petal .compass-tick, body.bg-silver .compass-tick,
+    body.bg-meadow .compass-tick, body.bg-lavender .compass-tick, body.bg-peach .compass-tick,
+    body.wt-snow .compass-tick { stroke: rgba(0,0,0,0.20) !important; }
+
+    body.bg-azure .compass-tick-major, body.bg-petal .compass-tick-major, body.bg-silver .compass-tick-major,
+    body.bg-meadow .compass-tick-major, body.bg-lavender .compass-tick-major, body.bg-peach .compass-tick-major,
+    body.wt-snow .compass-tick-major { stroke: rgba(0,0,0,0.35) !important; }
+
+    /* Compass SVG — cardinal letters (N/E/S/W) */
+    body.bg-azure .compass-cardinal, body.bg-petal .compass-cardinal, body.bg-silver .compass-cardinal,
+    body.bg-meadow .compass-cardinal, body.bg-lavender .compass-cardinal, body.bg-peach .compass-cardinal,
+    body.wt-snow .compass-cardinal { fill: var(--text-1) !important; }
+
+    /* Compass SVG — bearing direction text */
+    body.bg-azure .compass-direction-text, body.bg-petal .compass-direction-text, body.bg-silver .compass-direction-text,
+    body.bg-meadow .compass-direction-text, body.bg-lavender .compass-direction-text, body.bg-peach .compass-direction-text,
+    body.wt-snow .compass-direction-text { fill: var(--text-2) !important; }
+
+    /* Tooltip values */
+    body.bg-azure .pb-tooltip, body.bg-petal .pb-tooltip, body.bg-silver .pb-tooltip,
+    body.bg-meadow .pb-tooltip, body.bg-lavender .pb-tooltip, body.bg-peach .pb-tooltip,
+    body.wt-snow .pb-tooltip { color: var(--text-1) !important; }
+
+    /* ============================================================
+       LIGHT THEME — metric selector & Historical pill button fixes
+       Hover: darken instead of lighten on a light background
+       ============================================================ */
+
+    body.bg-azure .hr-metric-btn:hover, body.bg-petal .hr-metric-btn:hover, body.bg-silver .hr-metric-btn:hover,
+    body.bg-meadow .hr-metric-btn:hover, body.bg-lavender .hr-metric-btn:hover, body.bg-peach .hr-metric-btn:hover,
+    body.wt-snow .hr-metric-btn:hover { background: var(--card-shine), rgba(0, 0, 0, 0.06) !important; }
+
+    body.bg-azure .day-hr-metric-btn:hover, body.bg-petal .day-hr-metric-btn:hover, body.bg-silver .day-hr-metric-btn:hover,
+    body.bg-meadow .day-hr-metric-btn:hover, body.bg-lavender .day-hr-metric-btn:hover, body.bg-peach .day-hr-metric-btn:hover,
+    body.wt-snow .day-hr-metric-btn:hover { background: var(--card-shine), rgba(0, 0, 0, 0.06) !important; }
+
+    body.bg-azure #hist-pill:hover, body.bg-petal #hist-pill:hover, body.bg-silver #hist-pill:hover,
+    body.bg-meadow #hist-pill:hover, body.bg-lavender #hist-pill:hover, body.bg-peach #hist-pill:hover,
+    body.wt-snow #hist-pill:hover { background: var(--card-shine), rgba(0, 0, 0, 0.06) !important; color: var(--text-1) !important; }
 
     /* ============================================================
    BACKGROUND LAYER
@@ -1643,7 +1832,7 @@
     }
 
     #hourly-wrap {
-      padding: 20px 0 14px;
+      padding: 20px 0 40px;
       display: flex;
       gap: 0;
       width: max-content;
@@ -1944,6 +2133,57 @@
       color: rgba(255, 165, 0, 0.8);
       margin-top: 2px;
     }
+
+    /* ============================================================
+       LIGHT THEME — hero compass inline SVG overrides
+       (elements have no classes; targeted by DOM position)
+       ============================================================ */
+    body.bg-azure #wind-compass-hero > div,
+    body.bg-petal #wind-compass-hero > div,
+    body.bg-silver #wind-compass-hero > div,
+    body.bg-meadow #wind-compass-hero > div,
+    body.bg-lavender #wind-compass-hero > div,
+    body.bg-peach #wind-compass-hero > div,
+    body.wt-snow #wind-compass-hero > div { color: var(--text-3) !important; }
+
+    body.bg-azure #wind-compass-hero svg text,
+    body.bg-petal #wind-compass-hero svg text,
+    body.bg-silver #wind-compass-hero svg text,
+    body.bg-meadow #wind-compass-hero svg text,
+    body.bg-lavender #wind-compass-hero svg text,
+    body.bg-peach #wind-compass-hero svg text,
+    body.wt-snow #wind-compass-hero svg text { fill: var(--text-1) !important; }
+
+    body.bg-azure #wind-compass-hero svg > circle,
+    body.bg-petal #wind-compass-hero svg > circle,
+    body.bg-silver #wind-compass-hero svg > circle,
+    body.bg-meadow #wind-compass-hero svg > circle,
+    body.bg-lavender #wind-compass-hero svg > circle,
+    body.bg-peach #wind-compass-hero svg > circle,
+    body.wt-snow #wind-compass-hero svg > circle { stroke: rgba(0,0,0,0.10) !important; }
+
+    body.bg-azure #wind-compass-hero svg > g:not(#hero-wind-needle) line,
+    body.bg-petal #wind-compass-hero svg > g:not(#hero-wind-needle) line,
+    body.bg-silver #wind-compass-hero svg > g:not(#hero-wind-needle) line,
+    body.bg-meadow #wind-compass-hero svg > g:not(#hero-wind-needle) line,
+    body.bg-lavender #wind-compass-hero svg > g:not(#hero-wind-needle) line,
+    body.bg-peach #wind-compass-hero svg > g:not(#hero-wind-needle) line,
+    body.wt-snow #wind-compass-hero svg > g:not(#hero-wind-needle) line { stroke: rgba(0,0,0,0.18) !important; }
+
+    body.bg-azure #hero-wind-needle > line, body.bg-petal #hero-wind-needle > line,
+    body.bg-silver #hero-wind-needle > line, body.bg-meadow #hero-wind-needle > line,
+    body.bg-lavender #hero-wind-needle > line, body.bg-peach #hero-wind-needle > line,
+    body.wt-snow #hero-wind-needle > line { stroke: var(--accent) !important; }
+
+    body.bg-azure #hero-wind-needle > polygon:first-of-type, body.bg-petal #hero-wind-needle > polygon:first-of-type,
+    body.bg-silver #hero-wind-needle > polygon:first-of-type, body.bg-meadow #hero-wind-needle > polygon:first-of-type,
+    body.bg-lavender #hero-wind-needle > polygon:first-of-type, body.bg-peach #hero-wind-needle > polygon:first-of-type,
+    body.wt-snow #hero-wind-needle > polygon:first-of-type { fill: var(--accent) !important; }
+
+    body.bg-azure #hero-wind-needle > circle, body.bg-petal #hero-wind-needle > circle,
+    body.bg-silver #hero-wind-needle > circle, body.bg-meadow #hero-wind-needle > circle,
+    body.bg-lavender #hero-wind-needle > circle, body.bg-peach #hero-wind-needle > circle,
+    body.wt-snow #hero-wind-needle > circle { fill: var(--accent) !important; stroke: none !important; }
 
     /* ============================================================
    HISTORICAL WEATHER PILL & MODAL
@@ -3194,6 +3434,46 @@
     body.bg-lavender .chart-sr-emoji,
     body.bg-peach .chart-sr-emoji {
       filter: brightness(0.85) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.55));
+    }
+
+    /* Light themes: sun card — horizon line & dashed arc track */
+    body.bg-azure #sun-arc-svg line,
+    body.bg-petal #sun-arc-svg line,
+    body.bg-silver #sun-arc-svg line,
+    body.bg-meadow #sun-arc-svg line,
+    body.bg-lavender #sun-arc-svg line,
+    body.bg-peach #sun-arc-svg line {
+      stroke: rgba(0,0,0,0.18) !important;
+    }
+
+    body.bg-azure #sun-arc-svg path:not(#sun-arc-progress),
+    body.bg-petal #sun-arc-svg path:not(#sun-arc-progress),
+    body.bg-silver #sun-arc-svg path:not(#sun-arc-progress),
+    body.bg-meadow #sun-arc-svg path:not(#sun-arc-progress),
+    body.bg-lavender #sun-arc-svg path:not(#sun-arc-progress),
+    body.bg-peach #sun-arc-svg path:not(#sun-arc-progress) {
+      stroke: rgba(0,0,0,0.18) !important;
+    }
+
+    /* Light themes: sun card — time labels inside SVG */
+    body.bg-azure #sun-arc-svg text,
+    body.bg-petal #sun-arc-svg text,
+    body.bg-silver #sun-arc-svg text,
+    body.bg-meadow #sun-arc-svg text,
+    body.bg-lavender #sun-arc-svg text,
+    body.bg-peach #sun-arc-svg text {
+      fill: rgba(0,0,0,0.45) !important;
+    }
+
+    /* Light themes: sun card — bottom Dawn/Sunrise/Sunset/Dusk bar */
+    body.bg-azure .sun-times-bar,
+    body.bg-petal .sun-times-bar,
+    body.bg-silver .sun-times-bar,
+    body.bg-meadow .sun-times-bar,
+    body.bg-lavender .sun-times-bar,
+    body.bg-peach .sun-times-bar {
+      background: rgba(0,0,0,0.04) !important;
+      border-color: rgba(0,0,0,0.10) !important;
     }
 
     .day-hourly-bar-graph-cloud {
@@ -8494,6 +8774,16 @@
         </div>
       </div>
       <div class="s-row">
+        <div class="s-lbl">Hourly Hours</div>
+        <div class="seg">
+          <button class="seg-b" data-k="fcHours" data-v="24" onclick="setSeg(this)">24h</button>
+          <button class="seg-b" data-k="fcHours" data-v="48" onclick="setSeg(this)">48h</button>
+          <button class="seg-b" data-k="fcHours" data-v="72" onclick="setSeg(this)">72h</button>
+          <button class="seg-b" data-k="fcHours" data-v="120" onclick="setSeg(this)">5d</button>
+          <button class="seg-b" data-k="fcHours" data-v="168" onclick="setSeg(this)">7d</button>
+        </div>
+      </div>
+      <div class="s-row">
         <div class="s-lbl">Auto-Refresh</div>
         <div class="seg">
           <button class="seg-b" data-k="refreshMin" data-v="5" onclick="setSeg(this)">5m</button>
@@ -8983,8 +9273,8 @@
       hrMetric: 'temp',
       cfg: {
         tempUnit: 'F', windUnit: 'mph', pressUnit: 'hPa', precipUnit: 'in', timeFmt: '12h',
-        bgStyle: 'dynamic', bgTheme: 'live', accent: '#60a5fa', cardOp: 10, cardBlur: 22, cardBrd: 14,
-        fcDays: 7, refreshMin: 10, wxModel: 'best_match',
+        bgStyle: 'dynamic', bgTheme: 'midnight', accent: '#60a5fa', cardOp: 4, cardBlur: 0, cardBrd: 0,
+        fcDays: 7, fcHours: 48, refreshMin: 10, wxModel: 'best_match',
         showRadar: true, radarOpacity: 72, showAlerts: true, particles: true, showCompass: true,
         homeLocation: null, cardHue: 0, cardColor: '', owmApiKey: '',
         notifTemp: false,
@@ -9097,17 +9387,10 @@
     };
 
     /* ============================================================
-       DARK BACKGROUND THEMES
-       id:'live' = weather-reactive (the original behaviour)
-       All others apply a fixed body class and a paired icon style
+       BACKGROUND THEMES
+       All themes apply a fixed body class and a paired icon style
        ============================================================ */
     const BG_THEMES = [
-      {
-        id: 'live', name: 'Live', sub: 'Auto weather colours', bodyClass: '', icon: '🌤️',
-        pairedIcon: null, swatchA: '#0d3264', swatchB: '#1565c0',
-        // live = no overrides; applyCfg handles user's own accent/card settings
-        vars: null
-      },
       {
         id: 'midnight', name: 'Midnight', sub: 'Deep navy', bodyClass: 'bg-midnight', icon: '🌙',
         pairedIcon: 'emoji', swatchA: '#020810', swatchB: '#06102a',
@@ -9410,7 +9693,7 @@
       applyThemeVars(id);
       updateBG();
       if (document.getElementById('bg-theme-grid')) renderBgThemeTiles();
-      const names = { live: 'Live Weather', midnight: 'Midnight', abyss: 'Abyss', ember: 'Ember', slate: 'Slate', forest: 'Forest', galaxy: 'Galaxy', obsidian: 'Obsidian', amethyst: 'Amethyst', rose: 'Rose', azure: 'Azure', petal: 'Petal', silver: 'Silver', meadow: 'Meadow', lavender: 'Lavender', peach: 'Peach' };
+      const names = { midnight: 'Midnight', abyss: 'Abyss', ember: 'Ember', slate: 'Slate', forest: 'Forest', galaxy: 'Galaxy', obsidian: 'Obsidian', amethyst: 'Amethyst', rose: 'Rose', azure: 'Azure', petal: 'Petal', silver: 'Silver', meadow: 'Meadow', lavender: 'Lavender', peach: 'Peach' };
       showToast('Theme: ' + (names[id] || id));
     }
 
@@ -9421,7 +9704,7 @@
 
       // Group theme IDs
       const groups = [
-        { label: '🌑 Dark', ids: ['live', 'midnight', 'abyss', 'ember', 'slate', 'forest', 'galaxy', 'obsidian', 'amethyst', 'rose'] },
+        { label: '🌑 Dark', ids: ['midnight', 'abyss', 'ember', 'slate', 'forest', 'galaxy', 'obsidian', 'amethyst', 'rose'] },
         { label: '☀️ Light', ids: ['azure', 'petal', 'silver', 'meadow', 'lavender', 'peach'] },
       ];
 
@@ -11324,7 +11607,7 @@
       const ni = nowIdx();
       const el = document.getElementById('hourly-wrap');
       if (!el) return;
-      const end = Math.min(ni + 168, h.time.length); // 7 days = 168 hours
+      const end = Math.min(ni + (ST.cfg.fcHours || 48), h.time.length);
       const metric = ST.hrMetric || 'temp';
       const tl = tLbl();
       const frag = document.createDocumentFragment();
@@ -11351,14 +11634,43 @@
         const isDay = hr >= 6 && hr < 20;
         // Sunrise/sunset emoji for hourly card
         let hrSunEmoji = '';
+        let hrSunTimeStr = '';
+        let hrSunMin = 0;
         if (ST.wx.daily && ST.wx.daily.sunrise) {
           const dayIdx = ST.wx.daily.time ? ST.wx.daily.time.indexOf(dateStr) : -1;
           const srStr = dayIdx >= 0 ? ST.wx.daily.sunrise[dayIdx] : ST.wx.daily.sunrise[0];
           const ssStr = dayIdx >= 0 ? ST.wx.daily.sunset[dayIdx] : ST.wx.daily.sunset[0];
           const srHr = srStr ? parseInt(srStr.slice(11,13), 10) : -1;
           const ssHr = ssStr ? parseInt(ssStr.slice(11,13), 10) : -1;
-          if (hr === srHr) hrSunEmoji = ' ☀️';
-          else if (hr === ssHr) hrSunEmoji = ' 🌙';
+          if (hr === srHr) {
+            hrSunEmoji = ' ☀️';
+            if (srStr) {
+              const srD = new Date(srStr);
+              hrSunMin = srD.getMinutes();
+              if (ST.cfg.timeFmt === '24h') {
+                hrSunTimeStr = String(srD.getHours()).padStart(2,'0') + ':' + String(srD.getMinutes()).padStart(2,'0');
+              } else {
+                const srH = srD.getHours(), srM = srD.getMinutes();
+                const srAmPm = srH >= 12 ? 'pm' : 'am';
+                const srH12 = srH % 12 || 12;
+                hrSunTimeStr = srH12 + ':' + String(srM).padStart(2,'0') + srAmPm;
+              }
+            }
+          } else if (hr === ssHr) {
+            hrSunEmoji = ' 🌙';
+            if (ssStr) {
+              const ssD = new Date(ssStr);
+              hrSunMin = ssD.getMinutes();
+              if (ST.cfg.timeFmt === '24h') {
+                hrSunTimeStr = String(ssD.getHours()).padStart(2,'0') + ':' + String(ssD.getMinutes()).padStart(2,'0');
+              } else {
+                const ssH = ssD.getHours(), ssM = ssD.getMinutes();
+                const ssAmPm = ssH >= 12 ? 'pm' : 'am';
+                const ssH12 = ssH % 12 || 12;
+                hrSunTimeStr = ssH12 + ':' + String(ssM).padStart(2,'0') + ssAmPm;
+              }
+            }
+          }
         }
         const w = wmo(h.weather_code[i], isDay);
         const pp = h.precipitation_probability[i];
@@ -11492,7 +11804,8 @@
           + '</div>'
           + (subVal ? '<div class="hr-sub-above">' + subVal + '</div>' : '<div class="hr-sub-above" style="visibility:hidden">·</div>')
           + '<div class="hr-icon">' + getIconHTML(w.icon, 22, true) + '</div>'
-          + '<div class="hr-time">' + (isNow ? 'Now' : fHour(h.time[i])) + hrSunEmoji + '</div>';
+          + '<div class="hr-time">' + (isNow ? 'Now' : fHour(h.time[i])) + '</div>'
+          + (hrSunEmoji ? '<div class="hr-sun-block" style="left:' + (50 + (hrSunMin / 60) * 100).toFixed(2) + '%"><span class="hr-sun-marker">' + hrSunEmoji.trim() + '</span><span class="hr-sun-time">' + hrSunTimeStr + '</span></div>' : '');
         div._hrRawVal = (() => {
           switch (metric) {
             case 'temp': return h.temperature_2m[i];
@@ -13739,7 +14052,7 @@
             <line id="sr3" x1="0" y1="0" x2="0" y2="0" stroke="#fbbf24" stroke-width="1.5" stroke-linecap="round"/>
           </g>
         </svg>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:8px 10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);border-radius:10px">
+        <div class="sun-times-bar" style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:8px 10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);border-radius:10px">
           <div style="display:flex;flex-direction:column;align-items:center;gap:2px">
             <span style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-3)">Dawn</span>
             <span style="font-family:var(--font-display);font-size:18px;font-weight:300;color:var(--text-2)">${dawnDisplay}</span>
@@ -14237,7 +14550,7 @@
     function updateBG() {
       const cw = ST.wx.current_weather;
       document.body.className = '';
-      const themeId = ST.cfg.bgTheme || 'live';
+      const themeId = ST.cfg.bgTheme || 'midnight';
       const theme = BG_THEMES.find(t => t.id === themeId);
 
       if (ST.cfg.bgStyle === 'dynamic') {
@@ -14258,11 +14571,7 @@
       // Re-apply theme CSS vars (body className reset can expose :root fallbacks)
       // For light & dark-card themes, applyThemeVars ensures their inline vars
       // override any wt-* class overrides
-      if (themeId !== 'live') {
-        applyThemeVars(themeId);
-      } else {
-        applyCfg();
-      }
+      applyThemeVars(themeId);
     }
 
     /* =============================================================
@@ -17624,6 +17933,7 @@
       if (k === 'refreshMin') { setupRefresh(); return; }
       if (k === 'wxModel')    { loadWX(); return; }
       if (k === 'bgStyle')    { updateBG(); return; }
+      if (k === 'fcHours')    { renderHourly(); return; }
       // Units / format / forecast-days -- only repaint what changed
       renderHero();
       renderDetails();
@@ -17764,9 +18074,9 @@
           `linear-gradient(145deg, rgba(255,255,255,0.09) 0%, rgba(0,0,0,0.04) 100%)`);
       }
 
-      // If a fixed dark theme is active, layer its palette on top
-      const themeId = ST.cfg.bgTheme || 'live';
-      if (themeId !== 'live' && typeof BG_THEMES !== 'undefined') {
+      // If a fixed theme is active, layer its palette on top
+      const themeId = ST.cfg.bgTheme || 'midnight';
+      if (typeof BG_THEMES !== 'undefined') {
         const theme = BG_THEMES.find(t => t.id === themeId);
         if (theme && theme.vars) {
           const root = document.documentElement;
@@ -19569,6 +19879,9 @@
       const rays = document.getElementById('sun-rays');
       const prog = document.getElementById('sun-arc-progress');
 
+      const _lightClasses = ['bg-azure','bg-petal','bg-silver','bg-meadow','bg-lavender','bg-peach'];
+      const isLightTheme = _lightClasses.some(c => document.body.classList.contains(c));
+
       const DURATION = 1800;
       const start = performance.now();
       function easeOut(t) { return 1 - Math.pow(1 - t, 3); }
@@ -19610,10 +19923,10 @@
         const warm = isDaytime && elev > 0.05;
         const h = warm ? Math.round(40 + elev * 15) : 220;
         const l = warm ? Math.round(55 + elev * 20) : 35;
-        const discColor = warm ? `hsl(${h},95%,${l}%)` : '#64748b';
+        const discColor = warm ? `hsl(${h},95%,${l}%)` : (isLightTheme ? '#334155' : '#64748b');
         disc.setAttribute('fill', discColor);
         disc.setAttribute('r', (6 + elev * 2).toFixed(1));
-        disc.setAttribute('opacity', warm ? '1' : '0.45');
+        disc.setAttribute('opacity', warm ? '1' : (isLightTheme ? '0.70' : '0.45'));
 
         halo.setAttribute('r', (20 + elev * 14).toFixed(1));
         halo.setAttribute('opacity', warm ? (0.3 + elev * 0.4).toFixed(2) : '0');
@@ -19628,7 +19941,7 @@
 
         // Progress arc
         prog.setAttribute('d', arcPath(pct));
-        prog.setAttribute('stroke', warm ? 'rgba(251,191,36,0.6)' : 'rgba(148,163,184,0.25)');
+        prog.setAttribute('stroke', warm ? 'rgba(251,191,36,0.6)' : (isLightTheme ? 'rgba(0,0,0,0.22)' : 'rgba(148,163,184,0.25)'));
 
         if (raw < 1) {
           requestAnimationFrame(tick);
