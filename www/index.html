@@ -19882,7 +19882,7 @@
       const _lightClasses = ['bg-azure','bg-petal','bg-silver','bg-meadow','bg-lavender','bg-peach'];
       const isLightTheme = _lightClasses.some(c => document.body.classList.contains(c));
 
-      const DURATION = 1800;
+      const DURATION = 5000;
       const start = performance.now();
       function easeOut(t) { return 1 - Math.pow(1 - t, 3); }
 
@@ -19980,13 +19980,8 @@
       // Compute the target illumination percentage (0-100)
       const targetIllumPct = Math.round(0.5 * (1 - Math.cos(targetFraction * 2 * Math.PI)) * 100);
 
-      // Animation always sweeps waxing 0→targetIllumPct, one step per percent
-      // Each step duration: spread 1800ms across the steps (min 18ms, max 60ms per step)
-      const TOTAL_DURATION = 1800;
-      const steps = Math.max(targetIllumPct, 1);
-      const stepMs = Math.min(Math.max(Math.round(TOTAL_DURATION / steps), 18), 60);
+      const TOTAL_DURATION = 5000;
 
-      // Map illumination percentage name during waxing sweep
       function moonNameAt(f) {
         if (f < 0.03) return 'New Moon';
         if (f < 0.22) return 'Waxing Crescent';
@@ -19999,45 +19994,42 @@
         return 'New Moon';
       }
 
-      // Convert an illumination percentage back to the waxing fraction
-      // illumPct = 0.5*(1-cos(f*2π))*100  →  f = acos(1 - illumPct/50) / (2π)
-      function illumPctToFraction(pct) {
-        const clamped = Math.min(Math.max(pct, 0), 100);
-        return Math.acos(1 - clamped / 50) / (2 * Math.PI);
-      }
+      // Reset slider and moon to start position
+      if (fill) { fill.style.transition = 'none'; fill.style.width = '0%'; }
+      if (dot)  { dot.style.transition  = 'none'; dot.style.left  = '0%'; }
+      wrap.innerHTML = drawMoonSVG(0, true, 90);
 
-      let currentStep = 0;
+      // Single rAF loop drives BOTH the moon SVG and the slider bar from the
+      // same progress value — they are guaranteed to stay in perfect sync.
+      // Sweeps fraction 0 → targetFraction so the moon travels through every
+      // phase (New → Waxing → Full → Waning → current phase).
+      const startTime = performance.now();
+      function animateFrame(now) {
+        const progress = Math.min((now - startTime) / TOTAL_DURATION, 1);
 
-      function renderStep() {
-        if (currentStep > targetIllumPct) {
-          // Final frame: exact target with correct waxing direction
+        if (progress < 1) {
+          const frac = progress * targetFraction;
+          const isWaxing = frac <= 0.5;
+          const currentIllumPct = Math.round(0.5 * (1 - Math.cos(frac * 2 * Math.PI)) * 100);
+          const sliderPct = progress * displayFraction * 100;
+
+          wrap.innerHTML = drawMoonSVG(frac, isWaxing, 90);
+          if (fill) fill.style.width = sliderPct + '%';
+          if (dot)  dot.style.left  = sliderPct + '%';
+          if (nameEl)  nameEl.textContent  = moonNameAt(frac);
+          if (illumEl) illumEl.textContent = currentIllumPct + '% illuminated';
+
+          requestAnimationFrame(animateFrame);
+        } else {
+          // Final frame: lock to exact values
           wrap.innerHTML = drawMoonSVG(targetFraction, waxing, 90);
           if (fill) fill.style.width = (displayFraction * 100) + '%';
-          if (dot) dot.style.left = (displayFraction * 100) + '%';
-          if (nameEl) nameEl.textContent = name;
+          if (dot)  dot.style.left  = (displayFraction * 100) + '%';
+          if (nameEl)  nameEl.textContent  = name;
           if (illumEl) illumEl.textContent = illum + '% illuminated';
-          return;
         }
-
-        // Derive fraction from the integer illumination percentage
-        const frac = illumPctToFraction(currentStep);
-
-        // Redraw moon -- always waxing during animation
-        wrap.innerHTML = drawMoonSVG(frac, true, 90);
-
-        // Update track (use waxing fraction for track position)
-        if (fill) fill.style.width = (frac * 100) + '%';
-        if (dot) dot.style.left = (frac * 100) + '%';
-
-        // Update labels
-        if (nameEl) nameEl.textContent = moonNameAt(frac);
-        if (illumEl) illumEl.textContent = currentStep + '% illuminated';
-
-        currentStep++;
-        setTimeout(renderStep, stepMs);
       }
-
-      renderStep();
+      requestAnimationFrame(animateFrame);
     }
 
     /* =============================================================
