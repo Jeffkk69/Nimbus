@@ -11832,25 +11832,24 @@
       el.innerHTML = '';
       el.appendChild(frag);
 
-      // Set bar heights SYNCHRONOUSLY, in the same call, right after appendChild.
+      // Animate the bars GROWING from a short stub to their target height.
       // ---------------------------------------------------------------------
-      // Why not requestAnimationFrame: the bar heights are pure arithmetic from
-      // the weather data (_hrRawVal) -- they do NOT depend on any DOM
-      // measurement, so there is nothing to wait for. The old double-rAF
-      // approach inserted the bars at height:0px, let the browser PAINT that
-      // 0px state, then changed the height a frame or two later. That paint of
-      // the intermediate 0px state is exactly what Android WebView (Capacitor)
-      // mishandles: it commits the 0px tile and then never re-rasters some of
-      // them, so those bars stay blank until a manual swipe forces a repaint.
+      // This is both the intended visual effect AND the fix for the Android
+      // WebView (Capacitor) "blank bars until you swipe" bug.
       //
-      // Doing it synchronously here means the elements are inserted and
-      // immediately given their real height in the same JS task, BEFORE the
-      // browser's first paint. The bars are only ever painted once, at their
-      // correct height. There is no 0px intermediate state, no transition to
-      // drop, and no off-screen tile that needs re-rastering.
+      // Why the old approaches failed: they relied on the browser to get the
+      // bar from one height to another -- either a CSS `transition` or a single
+      // late height write after a 0px paint. Android WebView would commit the
+      // intermediate paint and then not re-raster some bars, leaving them blank
+      // until a manual swipe forced a repaint.
       //
-      // querySelectorAll + setAttribute work synchronously on freshly-appended
-      // nodes -- appendChild is synchronous, so the items are fully in the DOM.
+      // A JS-driven animation sidesteps that entirely: every frame we write a
+      // concrete pixel height to every bar. The WebView cannot skip rastering
+      // an element whose inline style actually changed, so each bar is painted
+      // fresh on every frame of the grow-in -- continuously doing what the
+      // manual swipe did once. By the time the animation settles, every bar
+      // has been rastered many times at real heights.
+      //
       // Plain for-loops are used over the NodeList because NodeList.forEach /
       // Array.from can fail on older Android WebView.
       (function() {
@@ -11860,6 +11859,7 @@
 
         var BAR_MAX_H = 82;
         var BAR_MIN_H = 10;
+        var START_H   = BAR_MIN_H; // every bar grows up from this stub height
 
         // Collect raw values -- guard against undefined / NaN / null
         var hrVals = [];
@@ -11871,6 +11871,9 @@
         var hrMax = Math.max.apply(null, hrVals);
         var hrRange = (hrMax - hrMin) || 1;
 
+        // Build the bar list: set color + start height synchronously now, so the
+        // very first paint shows correct-coloured stubs (never a 0px ghost).
+        var bars = [];
         for (var _j = 0; _j < count; _j++) {
           var _d = allHrItems[_j];
           var bar = _d.querySelector('.hr-bar');
@@ -11879,16 +11882,72 @@
           var hpx = BAR_MIN_H + ((rawVal - hrMin) / hrRange) * (BAR_MAX_H - BAR_MIN_H);
           if (!isFinite(hpx) || hpx < BAR_MIN_H) hpx = BAR_MIN_H;
           var _colorStyle = tempToRangeBarStyle(_d._hrTempC != null ? _d._hrTempC : 20);
-          // transition:none so that even if an element somehow IS reused, the
-          // height applies instantly with no animation -- the bar is correct
-          // from its very first paint.
-          bar.setAttribute('style', 'height:' + hpx.toFixed(1) + 'px;-webkit-transition:none;transition:none;' + _colorStyle);
+          // transition:none -- the grow is driven frame-by-frame in JS, we do
+          // not want a CSS transition fighting it.
+          bar.setAttribute('style', 'height:' + START_H + 'px;-webkit-transition:none;transition:none;' + _colorStyle);
           var valLbl = _d.querySelector('.hr-val-above');
-          if (valLbl) {
-            valLbl.style.bottom = (hpx + 10) + 'px';
-            valLbl.style.top = 'auto';
+          if (valLbl) { valLbl.style.bottom = (START_H + 10) + 'px'; valLbl.style.top = 'auto'; }
+          bars.push({ bar: bar, label: valLbl, target: hpx });
+        }
+        if (!bars.length) return;
+
+        // Generation token: if renderHourly() runs again (metric change, etc.)
+        // mid-animation, the older loop sees a newer gen and bows out.
+        window._hourlyAnimGen = (window._hourlyAnimGen || 0) + 1;
+        var myGen = window._hourlyAnimGen;
+
+        // Respect reduced-motion: jump straight to final heights.
+        var reduceMotion = false;
+        try {
+          reduceMotion = window.matchMedia &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        } catch (e) {}
+
+        function settle() {
+          for (var s = 0; s < bars.length; s++) {
+            bars[s].bar.style.height = bars[s].target.toFixed(1) + 'px';
+            if (bars[s].label) bars[s].label.style.bottom = (bars[s].target + 10) + 'px';
           }
         }
+
+        if (reduceMotion) { settle(); return; }
+
+        // First time the hourly card is built this session gets the full
+        // staggered "wave"; later rebuilds (metric switches) get a quick,
+        // simultaneous grow so the UI stays snappy.
+        var firstTime = !window._hourlyIntroPlayed;
+        window._hourlyIntroPlayed = true;
+        var DURATION = firstTime ? 640 : 300;          // ms per bar
+        var STAGGER  = firstTime ? 22  : 0;            // ms between bar starts
+        var STAGGER_CAP = 14;                          // only stagger the first ~14 (visible) bars
+
+        function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+
+        var startTs = null;
+        function frame(ts) {
+          // A newer render superseded this animation -- stop touching old nodes.
+          if (myGen !== window._hourlyAnimGen) return;
+          if (startTs === null) startTs = ts;
+          var elapsed = ts - startTs;
+          var allDone = true;
+          for (var k = 0; k < bars.length; k++) {
+            var b = bars[k];
+            var delay = Math.min(k, STAGGER_CAP) * STAGGER;
+            var local = elapsed - delay;
+            var t;
+            if (local <= 0)            { t = 0; allDone = false; }
+            else if (local >= DURATION){ t = 1; }
+            else                       { t = easeOutCubic(local / DURATION); allDone = false; }
+            var h = START_H + (b.target - START_H) * t;
+            // Concrete per-frame height write -- this is what forces the
+            // WebView to re-raster every bar every frame.
+            b.bar.style.height = h.toFixed(1) + 'px';
+            if (b.label) b.label.style.bottom = (h + 10) + 'px';
+          }
+          if (!allDone) requestAnimationFrame(frame);
+          else settle(); // exact final values
+        }
+        requestAnimationFrame(frame);
       })();
     }
 
