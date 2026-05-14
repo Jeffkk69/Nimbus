@@ -11832,14 +11832,28 @@
       el.innerHTML = '';
       el.appendChild(frag);
 
-      // Use double rAF so WebView has fully processed AND painted the DOM before
-      // computing bar heights. A single rAF is not enough -- off-screen bars inside
-      // a scroll container are deferred by the GPU compositor and remain invisible
-      // until interaction forces a repaint. The second rAF ensures all items are
-      // committed to a compositing layer before heights are applied.
-      // Also avoids Array.from(NodeList) and NodeList.forEach which can fail on
-      // older Android WebView -- use a plain for-loop on the NodeList instead.
-      requestAnimationFrame(function() { requestAnimationFrame(function() {
+      // Set bar heights SYNCHRONOUSLY, in the same call, right after appendChild.
+      // ---------------------------------------------------------------------
+      // Why not requestAnimationFrame: the bar heights are pure arithmetic from
+      // the weather data (_hrRawVal) -- they do NOT depend on any DOM
+      // measurement, so there is nothing to wait for. The old double-rAF
+      // approach inserted the bars at height:0px, let the browser PAINT that
+      // 0px state, then changed the height a frame or two later. That paint of
+      // the intermediate 0px state is exactly what Android WebView (Capacitor)
+      // mishandles: it commits the 0px tile and then never re-rasters some of
+      // them, so those bars stay blank until a manual swipe forces a repaint.
+      //
+      // Doing it synchronously here means the elements are inserted and
+      // immediately given their real height in the same JS task, BEFORE the
+      // browser's first paint. The bars are only ever painted once, at their
+      // correct height. There is no 0px intermediate state, no transition to
+      // drop, and no off-screen tile that needs re-rastering.
+      //
+      // querySelectorAll + setAttribute work synchronously on freshly-appended
+      // nodes -- appendChild is synchronous, so the items are fully in the DOM.
+      // Plain for-loops are used over the NodeList because NodeList.forEach /
+      // Array.from can fail on older Android WebView.
+      (function() {
         var allHrItems = el.querySelectorAll('.hr-item');
         var count = allHrItems.length;
         if (count === 0) return;
@@ -11857,20 +11871,6 @@
         var hrMax = Math.max.apply(null, hrVals);
         var hrRange = (hrMax - hrMin) || 1;
 
-        // Disable CSS transitions on all bars BEFORE writing heights.
-        // Root cause: .hr-bar has `transition: height 0.4s`. WebView never
-        // commits the initial height:0px paint for off-screen scroll items, so
-        // those bars get frozen at 0px until a swipe forces a repaint. Setting
-        // transition:none + flushing layout before applying heights guarantees
-        // every bar renders instantly regardless of GPU compositor state.
-        // Transitions are restored next frame so metric-change renders still animate.
-        var allBars = el.querySelectorAll('.hr-bar');
-        for (var _b = 0; _b < allBars.length; _b++) {
-          allBars[_b].style.webkitTransition = 'none';
-          allBars[_b].style.transition = 'none';
-        }
-        void el.offsetHeight; // flush layout so transition:none is committed
-
         for (var _j = 0; _j < count; _j++) {
           var _d = allHrItems[_j];
           var bar = _d.querySelector('.hr-bar');
@@ -11879,6 +11879,9 @@
           var hpx = BAR_MIN_H + ((rawVal - hrMin) / hrRange) * (BAR_MAX_H - BAR_MIN_H);
           if (!isFinite(hpx) || hpx < BAR_MIN_H) hpx = BAR_MIN_H;
           var _colorStyle = tempToRangeBarStyle(_d._hrTempC != null ? _d._hrTempC : 20);
+          // transition:none so that even if an element somehow IS reused, the
+          // height applies instantly with no animation -- the bar is correct
+          // from its very first paint.
           bar.setAttribute('style', 'height:' + hpx.toFixed(1) + 'px;-webkit-transition:none;transition:none;' + _colorStyle);
           var valLbl = _d.querySelector('.hr-val-above');
           if (valLbl) {
@@ -11886,39 +11889,7 @@
             valLbl.style.top = 'auto';
           }
         }
-        void el.offsetHeight; // flush so all heights paint before transitions return
-        // Restore transitions next frame so future metric-change renders animate.
-        requestAnimationFrame(function() {
-          var bars = el.querySelectorAll('.hr-bar');
-          for (var _rb = 0; _rb < bars.length; _rb++) {
-            bars[_rb].style.webkitTransition = '';
-            bars[_rb].style.transition = '';
-          }
-          // ----------------------------------------------------------------
-          // Android WebView tile-raster fix.
-          // On Capacitor/Android the bars get correct height + style but the
-          // WebView compositor never rasters the tiles they sit on, so they
-          // stay blank until a manual swipe forces a re-raster. Reproduce that
-          // swipe programmatically: nudge the scroll container 1px and back,
-          // with a layout flush between so the WebView can't coalesce it into
-          // a no-op. This invalidates and re-rasters the scroll layer's tiles.
-          var sc = document.getElementById('hourly-scroll');
-          if (sc) {
-            var x = sc.scrollLeft;
-            sc.scrollLeft = x + 1;
-            void sc.offsetWidth;       // force the nudge to take effect
-            sc.scrollLeft = x;
-            void sc.offsetWidth;
-            // Second nudge one frame later catches bars whose tiles weren't
-            // ready on the first pass (slow cold-start paint on low-end devices).
-            requestAnimationFrame(function() {
-              sc.scrollLeft = x + 1;
-              void sc.offsetWidth;
-              sc.scrollLeft = x;
-            });
-          }
-        });
-      }); });  // end double rAF
+      })();
     }
 
     function dailyForecastText(d, i) {
