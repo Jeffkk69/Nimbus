@@ -1886,11 +1886,6 @@
       min-height: 8px;
       overflow: visible;
       transition: height 0.4s cubic-bezier(0.4,0,0.2,1);
-      /* Promote each bar to its own GPU compositing layer so WebView paints
-         off-screen bars immediately rather than deferring until interaction. */
-      will-change: height;
-      -webkit-backface-visibility: hidden;
-      backface-visibility: hidden;
     }
 
     /* Right-side face — color driven by temperature */
@@ -11898,6 +11893,29 @@
           for (var _rb = 0; _rb < bars.length; _rb++) {
             bars[_rb].style.webkitTransition = '';
             bars[_rb].style.transition = '';
+          }
+          // ----------------------------------------------------------------
+          // Android WebView tile-raster fix.
+          // On Capacitor/Android the bars get correct height + style but the
+          // WebView compositor never rasters the tiles they sit on, so they
+          // stay blank until a manual swipe forces a re-raster. Reproduce that
+          // swipe programmatically: nudge the scroll container 1px and back,
+          // with a layout flush between so the WebView can't coalesce it into
+          // a no-op. This invalidates and re-rasters the scroll layer's tiles.
+          var sc = document.getElementById('hourly-scroll');
+          if (sc) {
+            var x = sc.scrollLeft;
+            sc.scrollLeft = x + 1;
+            void sc.offsetWidth;       // force the nudge to take effect
+            sc.scrollLeft = x;
+            void sc.offsetWidth;
+            // Second nudge one frame later catches bars whose tiles weren't
+            // ready on the first pass (slow cold-start paint on low-end devices).
+            requestAnimationFrame(function() {
+              sc.scrollLeft = x + 1;
+              void sc.offsetWidth;
+              sc.scrollLeft = x;
+            });
           }
         });
       }); });  // end double rAF
