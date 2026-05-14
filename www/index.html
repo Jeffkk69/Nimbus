@@ -1825,6 +1825,10 @@
       padding-bottom: 12px;
       -webkit-overflow-scrolling: touch;
       touch-action: pan-x pan-y;
+      /* Force a GPU compositing layer so all child bars are painted up front,
+         not deferred by the WebView compositor until they scroll into view. */
+      -webkit-transform: translateZ(0);
+      transform: translateZ(0);
     }
 
     #hourly-scroll::-webkit-scrollbar {
@@ -1882,6 +1886,11 @@
       min-height: 8px;
       overflow: visible;
       transition: height 0.4s cubic-bezier(0.4,0,0.2,1);
+      /* Promote each bar to its own GPU compositing layer so WebView paints
+         off-screen bars immediately rather than deferring until interaction. */
+      will-change: height;
+      -webkit-backface-visibility: hidden;
+      backface-visibility: hidden;
     }
 
     /* Right-side face — color driven by temperature */
@@ -11828,10 +11837,14 @@
       el.innerHTML = '';
       el.appendChild(frag);
 
-      // Use rAF so WebView has fully processed the DOM before computing bar heights.
+      // Use double rAF so WebView has fully processed AND painted the DOM before
+      // computing bar heights. A single rAF is not enough -- off-screen bars inside
+      // a scroll container are deferred by the GPU compositor and remain invisible
+      // until interaction forces a repaint. The second rAF ensures all items are
+      // committed to a compositing layer before heights are applied.
       // Also avoids Array.from(NodeList) and NodeList.forEach which can fail on
       // older Android WebView -- use a plain for-loop on the NodeList instead.
-      requestAnimationFrame(function() {
+      requestAnimationFrame(function() { requestAnimationFrame(function() {
         var allHrItems = el.querySelectorAll('.hr-item');
         var count = allHrItems.length;
         if (count === 0) return;
@@ -11864,7 +11877,14 @@
             valLbl.style.top = 'auto';
           }
         }
-      });
+        // Force the WebView GPU compositor to repaint the entire scroll container
+        // so bars that are off-screen on first render don't stay invisible.
+        // Reading offsetHeight flushes layout; toggling translateZ promotes a new
+        // compositing layer, triggering a full repaint of all children.
+        void el.offsetHeight;
+        el.style.webkitTransform = 'translateZ(0)';
+        el.style.transform = 'translateZ(0)';
+      }); });  // end double rAF
     }
 
     function dailyForecastText(d, i) {
