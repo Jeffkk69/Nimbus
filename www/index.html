@@ -11832,23 +11832,16 @@
       el.innerHTML = '';
       el.appendChild(frag);
 
-      // Animate the bars GROWING from a short stub to their target height.
-      // ---------------------------------------------------------------------
-      // This is both the intended visual effect AND the fix for the Android
-      // WebView (Capacitor) "blank bars until you swipe" bug.
+      // === Hourly bars: grow from bottom to top as they scroll into view ===
+      // Same behavior as the daily card: each bar starts at a short stub and
+      // grows to its real height the first time its hour column enters the
+      // horizontal scroll viewport -- so they grow in as you swipe the hours.
       //
-      // Why the old approaches failed: they relied on the browser to get the
-      // bar from one height to another -- either a CSS `transition` or a single
-      // late height write after a 0px paint. Android WebView would commit the
-      // intermediate paint and then not re-raster some bars, leaving them blank
-      // until a manual swipe forced a repaint.
-      //
-      // A JS-driven animation sidesteps that entirely: every frame we write a
-      // concrete pixel height to every bar. The WebView cannot skip rastering
-      // an element whose inline style actually changed, so each bar is painted
-      // fresh on every frame of the grow-in -- continuously doing what the
-      // manual swipe did once. By the time the animation settles, every bar
-      // has been rastered many times at real heights.
+      // The grow is driven frame-by-frame in JS (a concrete px height written
+      // to the animating bar every frame). This is deliberate: on Android
+      // WebView (Capacitor) a CSS transition's interpolated frames can be
+      // dropped, leaving bars blank; explicit per-frame writes force the
+      // WebView to re-raster the bar each frame.
       //
       // Plain for-loops are used over the NodeList because NodeList.forEach /
       // Array.from can fail on older Android WebView.
@@ -11856,6 +11849,9 @@
         var allHrItems = el.querySelectorAll('.hr-item');
         var count = allHrItems.length;
         if (count === 0) return;
+
+        // The horizontal scroll container that wraps #hourly-wrap.
+        var scroller = document.getElementById('hourly-scroll') || el.parentNode || el;
 
         var BAR_MAX_H = 82;
         var BAR_MIN_H = 10;
@@ -11871,8 +11867,9 @@
         var hrMax = Math.max.apply(null, hrVals);
         var hrRange = (hrMax - hrMin) || 1;
 
-        // Build the bar list: set color + start height synchronously now, so the
-        // very first paint shows correct-coloured stubs (never a 0px ghost).
+        // Build the bar list: set color + START stub height synchronously now,
+        // so the very first paint shows correct-coloured stubs (never a 0px
+        // ghost, never a flash of the full-height bar).
         var bars = [];
         for (var _j = 0; _j < count; _j++) {
           var _d = allHrItems[_j];
@@ -11887,12 +11884,15 @@
           bar.setAttribute('style', 'height:' + START_H + 'px;-webkit-transition:none;transition:none;' + _colorStyle);
           var valLbl = _d.querySelector('.hr-val-above');
           if (valLbl) { valLbl.style.bottom = (START_H + 10) + 'px'; valLbl.style.top = 'auto'; }
-          bars.push({ bar: bar, label: valLbl, target: hpx });
+          bars.push({
+            item: _d, bar: bar, label: valLbl, target: hpx,
+            grown: false, animating: false
+          });
         }
         if (!bars.length) return;
 
         // Generation token: if renderHourly() runs again (metric change, etc.)
-        // mid-animation, the older loop sees a newer gen and bows out.
+        // any older grow loop sees a newer gen and bows out.
         window._hourlyAnimGen = (window._hourlyAnimGen || 0) + 1;
         var myGen = window._hourlyAnimGen;
 
@@ -11903,51 +11903,75 @@
             window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         } catch (e) {}
 
-        function settle() {
-          for (var s = 0; s < bars.length; s++) {
-            bars[s].bar.style.height = bars[s].target.toFixed(1) + 'px';
-            if (bars[s].label) bars[s].label.style.bottom = (bars[s].target + 10) + 'px';
+        if (reduceMotion) {
+          for (var r = 0; r < bars.length; r++) {
+            bars[r].bar.style.height = bars[r].target.toFixed(1) + 'px';
+            if (bars[r].label) bars[r].label.style.bottom = (bars[r].target + 10) + 'px';
           }
+          return;
         }
-
-        if (reduceMotion) { settle(); return; }
-
-        // First time the hourly card is built this session gets the full
-        // staggered "wave"; later rebuilds (metric switches) get a quick,
-        // simultaneous grow so the UI stays snappy.
-        var firstTime = !window._hourlyIntroPlayed;
-        window._hourlyIntroPlayed = true;
-        var DURATION = firstTime ? 640 : 300;          // ms per bar
-        var STAGGER  = firstTime ? 22  : 0;            // ms between bar starts
-        var STAGGER_CAP = 14;                          // only stagger the first ~14 (visible) bars
 
         function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
 
-        var startTs = null;
-        function frame(ts) {
-          // A newer render superseded this animation -- stop touching old nodes.
-          if (myGen !== window._hourlyAnimGen) return;
-          if (startTs === null) startTs = ts;
-          var elapsed = ts - startTs;
-          var allDone = true;
-          for (var k = 0; k < bars.length; k++) {
-            var b = bars[k];
-            var delay = Math.min(k, STAGGER_CAP) * STAGGER;
-            var local = elapsed - delay;
-            var t;
-            if (local <= 0)            { t = 0; allDone = false; }
-            else if (local >= DURATION){ t = 1; }
-            else                       { t = easeOutCubic(local / DURATION); allDone = false; }
-            var h = START_H + (b.target - START_H) * t;
-            // Concrete per-frame height write -- this is what forces the
-            // WebView to re-raster every bar every frame.
+        function growBar(b) {
+          if (b.grown || b.animating) return;
+          b.animating = true;
+          var DURATION = 520; // ms
+          var startTs = null;
+          function frame(ts) {
+            if (myGen !== window._hourlyAnimGen) return; // superseded by newer render
+            if (startTs === null) startTs = ts;
+            var t = (ts - startTs) / DURATION;
+            if (t > 1) t = 1;
+            var h = START_H + (b.target - START_H) * easeOutCubic(t);
+            // Concrete per-frame height write -- forces WebView to re-raster.
             b.bar.style.height = h.toFixed(1) + 'px';
             if (b.label) b.label.style.bottom = (h + 10) + 'px';
+            if (t < 1) {
+              requestAnimationFrame(frame);
+            } else {
+              b.bar.style.height = b.target.toFixed(1) + 'px';
+              if (b.label) b.label.style.bottom = (b.target + 10) + 'px';
+              b.grown = true;
+              b.animating = false;
+            }
           }
-          if (!allDone) requestAnimationFrame(frame);
-          else settle(); // exact final values
+          requestAnimationFrame(frame);
         }
-        requestAnimationFrame(frame);
+
+        // Grow any bar whose hour column currently overlaps the scroll viewport.
+        function checkVisibleBars() {
+          if (myGen !== window._hourlyAnimGen) return;
+          var scRect = scroller.getBoundingClientRect();
+          for (var k = 0; k < bars.length; k++) {
+            var b = bars[k];
+            if (b.grown || b.animating) continue;
+            var r = b.item.getBoundingClientRect();
+            // overlaps horizontally with a tiny inset so it triggers slightly
+            // before the column is fully on screen
+            if (r.left < scRect.right - 4 && r.right > scRect.left + 4) {
+              growBar(b);
+            }
+          }
+        }
+
+        // Re-check on scroll (rAF-throttled) -- this is the "as you swipe" part.
+        scroller.addEventListener('scroll', function() {
+          if (scroller._hrBarCheckScheduled) return;
+          scroller._hrBarCheckScheduled = true;
+          requestAnimationFrame(function() {
+            scroller._hrBarCheckScheduled = false;
+            checkVisibleBars();
+          });
+        }, { passive: true });
+
+        // Initial pass: grow whatever is already visible on first paint.
+        // Double rAF lets layout settle; the setTimeout is a WebView safety net
+        // in case the rAF pass ran before the scroll container was measured.
+        requestAnimationFrame(function() {
+          requestAnimationFrame(checkVisibleBars);
+        });
+        setTimeout(checkVisibleBars, 250);
       })();
     }
 
