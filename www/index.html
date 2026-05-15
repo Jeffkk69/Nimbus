@@ -11940,30 +11940,61 @@
         }
 
         // Grow any bar whose hour column currently overlaps the scroll viewport.
+        // Bars that scroll well off-screen are reset so they re-animate next swipe.
+        //
+        // IMPORTANT: all getBoundingClientRect reads are batched in Phase 1
+        // BEFORE any style writes happen in Phase 2. Interleaving reads and
+        // writes forces the browser to recalculate layout after every write
+        // (layout thrashing) which causes severe jank on mobile WebView.
         function checkVisibleBars() {
           if (myGen !== window._hourlyAnimGen) return;
           var scRect = scroller.getBoundingClientRect();
+
+          // Phase 1: batch ALL rect reads -- zero DOM writes in this block
+          var rects = new Array(bars.length);
+          for (var k = 0; k < bars.length; k++) {
+            // Mid-animation bars need no position check -- skip the read
+            rects[k] = bars[k].animating ? null : bars[k].item.getBoundingClientRect();
+          }
+
+          // Phase 2: decisions and writes -- all reads already done above
           for (var k = 0; k < bars.length; k++) {
             var b = bars[k];
-            if (b.grown || b.animating) continue;
-            var r = b.item.getBoundingClientRect();
-            // overlaps horizontally with a tiny inset so it triggers slightly
+            if (b.animating) continue;
+            var r = rects[k];
+            // overlaps horizontally with a tiny inset so bars trigger slightly
             // before the column is fully on screen
-            if (r.left < scRect.right - 4 && r.right > scRect.left + 4) {
-              growBar(b);
+            var inView = r.left < scRect.right - 4 && r.right > scRect.left + 4;
+            if (inView) {
+              if (!b.grown) growBar(b); // schedules rAF -- no sync write
+            } else if (b.grown) {
+              // Use a generous margin (larger than one bar width ~52px) before
+              // resetting so a bar barely past the edge doesn't flicker.
+              var fullyGone = r.right < scRect.left - 56 || r.left > scRect.right + 56;
+              if (fullyGone) {
+                b.grown = false;
+                b.bar.style.height = START_H + 'px';
+                if (b.label) b.label.style.bottom = (START_H + 10) + 'px';
+              }
             }
           }
         }
 
         // Re-check on scroll (rAF-throttled) -- this is the "as you swipe" part.
-        scroller.addEventListener('scroll', function() {
+        // Remove any listener left by a previous renderHourly() so listeners
+        // don't accumulate with each metric change.
+        if (scroller._hrBarScrollListener) {
+          scroller.removeEventListener('scroll', scroller._hrBarScrollListener);
+        }
+        scroller._hrBarScrollListener = function() {
           if (scroller._hrBarCheckScheduled) return;
           scroller._hrBarCheckScheduled = true;
           requestAnimationFrame(function() {
             scroller._hrBarCheckScheduled = false;
             checkVisibleBars();
           });
-        }, { passive: true });
+        };
+        scroller.addEventListener('scroll', scroller._hrBarScrollListener, { passive: true });
 
         // Initial pass: grow whatever is already visible on first paint.
         // Double rAF lets layout settle; the setTimeout is a WebView safety net
@@ -13312,17 +13343,23 @@
         }
 
         // Grow any bar whose day column currently overlaps the scroll viewport.
+        // Bars that scroll off-screen are reset so they re-animate on the next swipe.
         function checkVisibleBars() {
           if (myGen !== window._dailyBarGen) return;
           var scRect = scrollInner.getBoundingClientRect();
           for (var k = 0; k < bars.length; k++) {
             var b = bars[k];
-            if (b.grown || b.animating) continue;
             var r = b.item.getBoundingClientRect();
             // overlaps horizontally with a tiny inset so it triggers slightly
             // before the column is fully on screen
-            if (r.left < scRect.right - 4 && r.right > scRect.left + 4) {
-              growBar(b);
+            var inView = r.left < scRect.right - 4 && r.right > scRect.left + 4;
+            if (inView) {
+              if (!b.grown && !b.animating) growBar(b);
+            } else if (b.grown && !b.animating) {
+              // Bar has scrolled off-screen -- reset so it re-animates on next swipe
+              b.grown = false;
+              b.bar.style.height = '0px';
+              if (b.hiLbl) b.hiLbl.style.bottom = (b.barBottom + 3) + 'px';
             }
           }
         }
