@@ -13205,6 +13205,123 @@
       el.appendChild(scrollInner);
       el.appendChild(detailPanel);
 
+      // === Daily bars: grow from bottom to top as they scroll into view ===
+      // Each .day-range-bar is absolutely positioned with a fixed `bottom`
+      // anchor and a `height`. Animating only `height` (bottom unchanged) makes
+      // the bar grow UPWARD from its base. Bars start at height:0 and each one
+      // animates to its real height the first time its day column enters the
+      // horizontal scroll viewport -- so they grow in as you swipe.
+      //
+      // The grow is driven frame-by-frame in JS (a concrete px height written
+      // to every animating bar every frame). This is deliberate: on Android
+      // WebView a CSS transition's interpolated frames can be dropped, leaving
+      // bars blank; explicit per-frame writes force a re-raster each frame.
+      (function() {
+        var dayItems = scrollInner.querySelectorAll('.day-item');
+        if (!dayItems.length) return;
+
+        // Generation token: a newer renderDaily() supersedes older grow loops.
+        window._dailyBarGen = (window._dailyBarGen || 0) + 1;
+        var myGen = window._dailyBarGen;
+
+        var reduceMotion = false;
+        try {
+          reduceMotion = window.matchMedia &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        } catch (e) {}
+
+        // Build the bar list. Reset each bar to height:0 SYNCHRONOUSLY (before
+        // the browser paints) so there is never a flash of the full-height bar.
+        var bars = [];
+        for (var i = 0; i < dayItems.length; i++) {
+          var di = dayItems[i];
+          var bar = di.querySelector('.day-range-bar');
+          if (!bar) continue;
+          var targetH   = parseFloat(bar.style.height) || 0;
+          var barBottom = parseFloat(bar.style.bottom) || 0;
+          var hiLbl     = di.querySelector('.day-hi');
+          var hiFinalBottom = hiLbl ? (parseFloat(hiLbl.style.bottom) || 0) : 0;
+          bar.style.height = '0px';
+          if (hiLbl) hiLbl.style.bottom = (barBottom + 3) + 'px';
+          bars.push({
+            item: di, bar: bar, targetH: targetH, barBottom: barBottom,
+            hiLbl: hiLbl, hiFinalBottom: hiFinalBottom,
+            grown: false, animating: false
+          });
+        }
+        if (!bars.length) return;
+
+        if (reduceMotion) {
+          for (var r = 0; r < bars.length; r++) {
+            bars[r].bar.style.height = bars[r].targetH.toFixed(1) + 'px';
+            if (bars[r].hiLbl) bars[r].hiLbl.style.bottom = bars[r].hiFinalBottom + 'px';
+          }
+          return;
+        }
+
+        function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+
+        function growBar(b) {
+          if (b.grown || b.animating) return;
+          b.animating = true;
+          var DURATION = 520; // ms
+          var startTs = null;
+          function frame(ts) {
+            if (myGen !== window._dailyBarGen) return; // superseded by a newer render
+            if (startTs === null) startTs = ts;
+            var t = (ts - startTs) / DURATION;
+            if (t > 1) t = 1;
+            var h = b.targetH * easeOutCubic(t);
+            // Concrete per-frame height write -- forces WebView to re-raster.
+            b.bar.style.height = h.toFixed(1) + 'px';
+            if (b.hiLbl) b.hiLbl.style.bottom = (b.barBottom + h + 3).toFixed(1) + 'px';
+            if (t < 1) {
+              requestAnimationFrame(frame);
+            } else {
+              b.bar.style.height = b.targetH.toFixed(1) + 'px';
+              if (b.hiLbl) b.hiLbl.style.bottom = b.hiFinalBottom + 'px';
+              b.grown = true;
+              b.animating = false;
+            }
+          }
+          requestAnimationFrame(frame);
+        }
+
+        // Grow any bar whose day column currently overlaps the scroll viewport.
+        function checkVisibleBars() {
+          if (myGen !== window._dailyBarGen) return;
+          var scRect = scrollInner.getBoundingClientRect();
+          for (var k = 0; k < bars.length; k++) {
+            var b = bars[k];
+            if (b.grown || b.animating) continue;
+            var r = b.item.getBoundingClientRect();
+            // overlaps horizontally with a tiny inset so it triggers slightly
+            // before the column is fully on screen
+            if (r.left < scRect.right - 4 && r.right > scRect.left + 4) {
+              growBar(b);
+            }
+          }
+        }
+
+        // Re-check on scroll (rAF-throttled) -- this is the "as you swipe" part.
+        scrollInner.addEventListener('scroll', function() {
+          if (scrollInner._dayBarCheckScheduled) return;
+          scrollInner._dayBarCheckScheduled = true;
+          requestAnimationFrame(function() {
+            scrollInner._dayBarCheckScheduled = false;
+            checkVisibleBars();
+          });
+        }, { passive: true });
+
+        // Initial pass: grow whatever is already visible on first paint.
+        // Double rAF lets layout settle; the setTimeout is a WebView safety net
+        // in case the rAF pass ran before the scroll container was measured.
+        requestAnimationFrame(function() {
+          requestAnimationFrame(checkVisibleBars);
+        });
+        setTimeout(checkVisibleBars, 250);
+      })();
+
       // Day-detail metric menu items are on body -- delegate from document
       document.body.addEventListener('click', function (e) {
         const item2 = e.target.closest('.day-hr-metric-menu-item');
