@@ -8801,10 +8801,14 @@
           <div class="s-lbl">Weather Model</div>
           <div class="s-sub">Changing model re-fetches weather data</div>
         </div>
-        <div class="seg" style="width:100%">
-          <button class="seg-b" data-k="wxModel" data-v="best_match" onclick="setSeg(this)" style="flex:1">Auto</button>
-          <button class="seg-b" data-k="wxModel" data-v="gfs_seamless" onclick="setSeg(this)" style="flex:1">NOAA GFS</button>
-          <button class="seg-b" data-k="wxModel" data-v="ecmwf_ifs025" onclick="setSeg(this)" style="flex:1">ECMWF</button>
+        <div class="seg" style="width:100%;flex-wrap:wrap;gap:4px">
+          <button class="seg-b" data-k="wxModel" data-v="best_match" onclick="setSeg(this)" style="flex:1;min-width:60px">Auto</button>
+          <button class="seg-b" data-k="wxModel" data-v="gfs_seamless" onclick="setSeg(this)" style="flex:1;min-width:60px">NOAA GFS</button>
+          <button class="seg-b" data-k="wxModel" data-v="ecmwf_ifs025" onclick="setSeg(this)" style="flex:1;min-width:60px">ECMWF</button>
+          <button class="seg-b" data-k="wxModel" data-v="nws" onclick="setSeg(this)" style="flex:1;min-width:60px">NWS</button>
+        </div>
+        <div id="nws-model-note" style="display:none;font-size:12px;color:rgba(255,255,255,0.45);line-height:1.5;padding:2px 2px 0">
+          &#x1F1FA;&#x1F1F8; <strong style="color:rgba(255,255,255,0.65)">National Weather Service</strong> &mdash; US locations only. Pulls official NWS gridpoint data (observed sky cover, precipitation, wind &amp; more). Auto-falls back outside the US.
         </div>
       </div>
 
@@ -9270,7 +9274,7 @@
       owmLayers: {},
       nwsLayers: {},
       hurr: { active: false, markers: [], tracks: [] },
-      canvas: null, ctx: null, parts: [], partType: 'none', raf: null,
+      canvas: null, ctx: null, parts: [], partType: 'none', partLevel: 0, raf: null,
       refreshTmr: null,
       lastFetchTime: 0,
       loadGen: 0,
@@ -9751,27 +9755,83 @@
      * Rain icon: emoji + small SVG below with SMIL-animated drop lines.
      * SMIL <animate> works in all browsers including Android WebView.
      */
-    function getRainIconHTML(emoji, sizePx) {
+    // ── Precipitation intensity helpers ─────────────────────────────
+    // precipMm is mm/h for hourly data; pass daily_sum/8 for daily estimates.
+    // Returns 1 (light) | 2 (moderate) | 3 (heavy)
+    function precipIntensityLevel(precipMm) {
+      if (precipMm == null || precipMm <= 0) return 1; // default to light when unknown
+      if (precipMm < 0.5) return 1;   // drizzle / very light
+      if (precipMm < 4.0) return 2;   // moderate
+      return 3;                         // heavy
+    }
+
+    // Refine any precipitation emoji using actual precip amount + sky conditions.
+    // precipMm=0  → strip rain/snow entirely, show cloud/sun based on cloud cover.
+    // precipMm>0  → scale between 🌦️ / 🌧️ / ⛈️ for rain, keep snow emojis.
+    // precipMm=null → no real-time data, keep WMO emoji as-is.
+    function precipRefinedEmoji(baseEmoji, precipMm, cloudCoverPct, isDay) {
+      if (precipMm == null) return baseEmoji; // no data → trust WMO
+
+      // ── Zero precipitation: replace any precip emoji with a dry sky icon ──
+      if (precipMm === 0) {
+        if (cloudCoverPct != null) {
+          // Use observed sky cover to pick the most accurate dry icon
+          if (cloudCoverPct < 20)  return isDay ? '☀️' : '🌙';
+          if (cloudCoverPct < 50)  return isDay ? '🌤️' : '🌙';
+          if (cloudCoverPct < 85)  return '⛅';
+          return '☁️';
+        }
+        // Cloud cover unavailable — reasonable fallback by emoji type
+        if (baseEmoji === '⛈️') return '☁️';          // storm → overcast
+        if (SNOW_EMOJIS.has(baseEmoji)) return '☁️';  // snow  → overcast
+        return '⛅';                                    // rain  → partly cloudy
+      }
+
+      // ── Non-zero precipitation: refine intensity ─────────────────────────
+      if (SNOW_EMOJIS.has(baseEmoji)) return baseEmoji; // keep snow emojis
+      if (baseEmoji === '⛈️') return '⛈️';              // thunder stays thunder
+      if (baseEmoji !== '🌧️' && baseEmoji !== '🌦️') return baseEmoji;
+      return precipMm < 0.5 ? '🌦️' : '🌧️';
+    }
+
+    /**
+     * Rain icon: emoji + SVG drop animation scaled to precipitation intensity.
+     * precipMm (mm/h equivalent) controls drop count, speed, and weight.
+     */
+    function getRainIconHTML(emoji, sizePx, precipMm = null) {
+      const level = precipIntensityLevel(precipMm);
       const eHTML = _emojiHTML(emoji, sizePx);
       const color = emoji === '⛈️' ? 'rgba(180,205,255,0.95)' : 'rgba(100,170,255,0.95)';
       const isPartlySun = emoji === '🌦️';
       const svgW = sizePx;
       const svgH = Math.round(sizePx * 0.5);
 
-      // Drops: x positions as fraction of svgW, staggered begin times
-      const drops = isPartlySun
-        ? [[0.12, 0], [0.30, 0.25], [0.48, 0.10], [0.64, 0.40]]
-        : [[0.12, 0], [0.32, 0.22], [0.54, 0.08], [0.74, 0.36], [0.90, 0.52]];
+      // Drop layout: [xFraction, beginDelay] per intensity level
+      const dropSets = isPartlySun ? {
+        1: [[0.14, 0], [0.38, 0.30], [0.62, 0.14]],
+        2: [[0.12, 0], [0.30, 0.25], [0.48, 0.10], [0.64, 0.40]],
+        3: [[0.10, 0], [0.24, 0.18], [0.40, 0.06], [0.56, 0.34], [0.70, 0.50]],
+      } : {
+        1: [[0.14, 0], [0.44, 0.28], [0.74, 0.12]],
+        2: [[0.12, 0], [0.32, 0.22], [0.54, 0.08], [0.74, 0.36], [0.90, 0.52]],
+        3: [[0.08, 0], [0.22, 0.14], [0.38, 0.04], [0.52, 0.28], [0.66, 0.42], [0.80, 0.18], [0.93, 0.54]],
+      };
+      const drops = dropSets[level];
+
+      // Visual weight scales with intensity
+      const durBase   = level === 1 ? 0.90 : level === 2 ? 0.65 : 0.44;
+      const sw        = level === 1 ? 1.2  : level === 2 ? 1.5  : 2.0;
+      const opPeak    = level === 1 ? 0.7  : level === 2 ? 0.95 : 1.0;
 
       const lines = drops.map(([fx, begin]) => {
-        const x1 = (fx * svgW).toFixed(1);
-        const x2 = (fx * svgW - 1.5).toFixed(1);
-        const dur = (0.65 + Math.random() * 0.15).toFixed(2) + 's';
+        const x1  = (fx * svgW).toFixed(1);
+        const x2  = (fx * svgW - (level >= 3 ? 2.5 : 1.5)).toFixed(1);
+        const dur = (durBase + Math.random() * 0.12).toFixed(2) + 's';
         return `<line x1="${x1}" y1="0" x2="${x2}" y2="${Math.round(svgH * 0.4)}"
-      stroke="${color}" stroke-width="1.5" stroke-linecap="round" opacity="0">
+      stroke="${color}" stroke-width="${sw}" stroke-linecap="round" opacity="0">
       <animate attributeName="y1" values="0;${svgH}" dur="${dur}" begin="${begin}s" repeatCount="indefinite"/>
       <animate attributeName="y2" values="${Math.round(svgH * 0.4)};${svgH + Math.round(svgH * 0.4)}" dur="${dur}" begin="${begin}s" repeatCount="indefinite"/>
-      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.85;1" dur="${dur}" begin="${begin}s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0;${opPeak};${opPeak};0" keyTimes="0;0.1;0.85;1" dur="${dur}" begin="${begin}s" repeatCount="indefinite"/>
     </line>`;
       }).join('');
 
@@ -9782,23 +9842,42 @@
     }
 
     /**
-     * Snow icon: emoji + small SVG below with SMIL-animated drifting dot flakes.
+     * Snow icon: emoji + SVG flake animation scaled to precipitation intensity.
      */
-    function getSnowIconHTML(emoji, sizePx) {
+    function getSnowIconHTML(emoji, sizePx, precipMm = null) {
+      const level = precipIntensityLevel(precipMm);
       const eHTML = _emojiHTML(emoji, sizePx);
       const svgW = sizePx;
       const svgH = Math.round(sizePx * 0.55);
 
-      const flakes = [
-        [0.10, 0, 1.1, 1.8],
-        [0.30, 0.42, 1.3, 1.5],
-        [0.52, 0.15, 1.0, 2.0],
-        [0.72, 0.58, 1.2, 1.4],
-        [0.88, 0.80, 1.4, 1.7],
-      ];
+      // Flake sets per intensity: [xFraction, beginDelay, durationMultiplier, radius]
+      const flakeSets = {
+        1: [
+          [0.16, 0,    1.5, 1.4],
+          [0.50, 0.45, 1.6, 1.1],
+          [0.82, 0.20, 1.4, 1.6],
+        ],
+        2: [
+          [0.10, 0,    1.1, 1.8],
+          [0.30, 0.42, 1.3, 1.5],
+          [0.52, 0.15, 1.0, 2.0],
+          [0.72, 0.58, 1.2, 1.4],
+          [0.88, 0.80, 1.4, 1.7],
+        ],
+        3: [
+          [0.08, 0,    0.8, 2.2],
+          [0.22, 0.30, 0.9, 1.8],
+          [0.38, 0.10, 0.7, 2.4],
+          [0.52, 0.50, 0.85,1.6],
+          [0.65, 0.20, 0.9, 2.0],
+          [0.78, 0.38, 0.75,1.9],
+          [0.92, 0.60, 0.8, 1.5],
+        ],
+      };
+      const flakes = flakeSets[level];
 
       const circles = flakes.map(([fx, begin, durN, r]) => {
-        const cx = (fx * svgW).toFixed(1);
+        const cx    = (fx * svgW).toFixed(1);
         const driftX = (fx * svgW + 3).toFixed(1);
         return `<circle cx="${cx}" cy="0" r="${r}" fill="rgba(200,230,255,0.95)" opacity="0">
       <animate attributeName="cy" values="0;${svgH}" dur="${durN}s" begin="${begin}s" repeatCount="indefinite"/>
@@ -9817,12 +9896,12 @@
      * Returns the CSS animation class for a given weather emoji.
      */
     function wxAnimClass(emoji) {
-      if (emoji === '☀️') return 'wx-anim-sunny';          // only pure sun spins
-      if (emoji === '🌤️' || emoji === '⛅') return 'wx-anim-partly'; // partly cloudy: wiggle only
+      if (emoji === '☀️') return 'wx-anim-sunny';
+      if (emoji === '🌤️' || emoji === '⛅') return 'wx-anim-partly';
       if (emoji === '☁️') return 'wx-anim-cloud';
       if (emoji === '🌫️') return 'wx-anim-fog';
       if (emoji === '🌙') return 'wx-anim-moon';
-      return ''; // no animation for other icons
+      return '';
     }
     const getWxAnimClass = wxAnimClass;
 
@@ -9830,14 +9909,20 @@
     const SNOW_EMOJIS = new Set(['❄️', '🌨️']);
 
     /**
-     * Returns HTML (or plain text) for a weather emoji in the current icon style.
-     * @param {string} emoji  - the emoji character(s)
-     * @param {number} sizePx - display size in pixels
-     * @param {boolean} animate - whether to add CSS animation
+     * Returns HTML for a weather emoji, with animation and intensity scaling.
+     * @param {string}  emoji    - the emoji character(s)
+     * @param {number}  sizePx   - display size in pixels
+     * @param {boolean} animate  - whether to add animation
+     * @param {number|null} precipMm - mm/h equivalent (null = unknown)
      */
-    function getIconHTML(emoji, sizePx = 22, animate = false) {
-      if (animate && RAIN_EMOJIS.has(emoji)) return getRainIconHTML(emoji, sizePx);
-      if (animate && SNOW_EMOJIS.has(emoji)) return getSnowIconHTML(emoji, sizePx);
+    function getIconHTML(emoji, sizePx = 22, animate = false, precipMm = null, cloudCoverPct = null, isDay = true) {
+      // Refine precip emoji using actual amount + sky conditions when available
+      const ALL_PRECIP_EMOJIS = new Set([...RAIN_EMOJIS, ...SNOW_EMOJIS]);
+      if (precipMm != null && ALL_PRECIP_EMOJIS.has(emoji))
+        emoji = precipRefinedEmoji(emoji, precipMm, cloudCoverPct, isDay);
+
+      if (animate && RAIN_EMOJIS.has(emoji)) return getRainIconHTML(emoji, sizePx, precipMm);
+      if (animate && SNOW_EMOJIS.has(emoji)) return getSnowIconHTML(emoji, sizePx, precipMm);
 
       const animCls = animate ? wxAnimClass(emoji) : '';
 
@@ -9846,7 +9931,6 @@
         return `<span class="wx-icon-anim ${animCls}" style="display:inline-flex;align-items:center;justify-content:center;width:${sizePx}px;height:${sizePx}px;line-height:0">${inner}</span>`;
       }
 
-      // Always use 3D depth effect
       const inner = `<span class="icon-3d" style="font-size:${sizePx}px;display:inline-block">${emoji}</span>`;
       return animCls ? wrapAnim(inner) : inner;
     }
@@ -10034,24 +10118,44 @@
       ST.canvas.height = innerHeight;
     }
 
-    function spawnParts(type) {
-      if (ST.partType === type && ST.parts && ST.parts.length) return;
-      ST.partType = type;
+    // Rain/snow particle counts, speeds and sizes per intensity level
+    const _RAIN_CFG = {
+      1: { count: 55,  spdBase: 5,  spdVar: 5,  lenBase: 8,  lenVar: 8,  opBase: 0.10, opVar: 0.18, lw: 0.6 },
+      2: { count: 130, spdBase: 9,  spdVar: 9,  lenBase: 14, lenVar: 14, opBase: 0.15, opVar: 0.35, lw: 0.8 },
+      3: { count: 230, spdBase: 14, spdVar: 10, lenBase: 20, lenVar: 16, opBase: 0.22, opVar: 0.45, lw: 1.1 },
+    };
+    const _SNOW_CFG = {
+      1: { count: 28, spdBase: 0.35, spdVar: 0.7,  rBase: 3,  rVar: 7, opBase: 0.28, opVar: 0.40 },
+      2: { count: 60, spdBase: 0.50, spdVar: 1.2,  rBase: 4,  rVar: 10, opBase: 0.35, opVar: 0.50 },
+      3: { count: 110,spdBase: 0.80, spdVar: 1.8,  rBase: 4,  rVar: 12, opBase: 0.40, opVar: 0.55 },
+    };
+
+    function spawnParts(type, precipMm = 0) {
+      const level = (type === 'rain' || type === 'snow') ? precipIntensityLevel(precipMm) : 0;
+      // Skip re-spawn only if type AND intensity level haven't changed
+      if (ST.partType === type && ST.partLevel === level && ST.parts && ST.parts.length) return;
+      ST.partType  = type;
+      ST.partLevel = level;
       ST.parts = [];
       const W = innerWidth, H = innerHeight;
       if (type === 'rain') {
-        for (let i = 0; i < 130; i++) ST.parts.push({
+        const cfg = _RAIN_CFG[level] || _RAIN_CFG[2];
+        ST._rainLW = cfg.lw; // store line-width for animLoop
+        for (let i = 0; i < cfg.count; i++) ST.parts.push({
           x: Math.random() * W, y: Math.random() * H,
-          spd: 9 + Math.random() * 9, len: 14 + Math.random() * 14,
-          op: 0.15 + Math.random() * 0.35
+          spd: cfg.spdBase + Math.random() * cfg.spdVar,
+          len: cfg.lenBase + Math.random() * cfg.lenVar,
+          op:  cfg.opBase  + Math.random() * cfg.opVar,
         });
       } else if (type === 'snow') {
-        for (let i = 0; i < 60; i++) ST.parts.push({
+        const cfg = _SNOW_CFG[level] || _SNOW_CFG[2];
+        for (let i = 0; i < cfg.count; i++) ST.parts.push({
           x: Math.random() * W, y: Math.random() * H,
-          spd: 0.5 + Math.random() * 1.2, r: 4 + Math.random() * 10,
+          spd: cfg.spdBase + Math.random() * cfg.spdVar,
+          r:   cfg.rBase   + Math.random() * cfg.rVar,
           drift: (Math.random() - .5) * 0.8, sw: Math.random() * Math.PI * 2,
           rot: Math.random() * Math.PI * 2, rotSpd: (Math.random() - .5) * 0.02,
-          op: 0.35 + Math.random() * 0.5
+          op:  cfg.opBase  + Math.random() * cfg.opVar,
         });
       } else if (type === 'stars') {
         for (let i = 0; i < 120; i++) ST.parts.push({
@@ -10076,10 +10180,12 @@
       ctx.clearRect(0, 0, W, H);
 
       if (ST.partType === 'rain') {
+        const lw  = ST._rainLW || 0.8;
+        const slant = lw >= 1.0 ? 2.5 : 1.5; // heavier rain slants more
         for (const p of ST.parts) {
           ctx.strokeStyle = `rgba(174,214,241,${p.op})`;
-          ctx.lineWidth = 0.8;
-          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + 1.5, p.y + p.len); ctx.stroke();
+          ctx.lineWidth = lw;
+          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + slant, p.y + p.len); ctx.stroke();
           p.y += p.spd;
           if (p.y > H) { p.y = -p.len; p.x = Math.random() * W; }
         }
@@ -11521,7 +11627,9 @@
       const w = wmo(cw.weathercode, cw.is_day);
       const tl = tLbl();
 
-      document.getElementById('w-icon').innerHTML = getIconHTML(w.icon, 88, true);
+      const _heroPrecip = h.precipitation ? (h.precipitation[ni] || 0) : null;
+      const _heroCC = h.cloudcover ? (h.cloudcover[ni] ?? null) : null;
+      document.getElementById('w-icon').innerHTML = getIconHTML(w.icon, 88, true, _heroPrecip, _heroCC, cw.is_day);
       // spin-sun no longer needed -- getIconHTML handles animation for all icon styles
       document.getElementById('w-icon').classList.remove('spin-sun');
       document.getElementById('temp-val').textContent = fTemp(h.temperature_2m[ni]);
@@ -11618,6 +11726,7 @@
       const DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
       const MON_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
       let lastDateStr = '';
+      const _sunCache = {}; // cache calcSunTimes results per date
 
       for (let i = ni; i < end; i++) {
         const isNow = i === ni;
@@ -11640,39 +11749,50 @@
         let hrSunEmoji = '';
         let hrSunTimeStr = '';
         let hrSunMin = 0;
-        if (ST.wx.daily && ST.wx.daily.sunrise) {
-          const dayIdx = ST.wx.daily.time ? ST.wx.daily.time.indexOf(dateStr) : -1;
-          const srStr = dayIdx >= 0 ? ST.wx.daily.sunrise[dayIdx] : ST.wx.daily.sunrise[0];
-          const ssStr = dayIdx >= 0 ? ST.wx.daily.sunset[dayIdx] : ST.wx.daily.sunset[0];
-          const srHr = srStr ? parseInt(srStr.slice(11,13), 10) : -1;
-          const ssHr = ssStr ? parseInt(ssStr.slice(11,13), 10) : -1;
-          if (hr === srHr) {
-            hrSunEmoji = ' ☀️';
-            if (srStr) {
-              const srD = new Date(srStr);
-              hrSunMin = srD.getMinutes();
-              if (ST.cfg.timeFmt === '24h') {
-                hrSunTimeStr = String(srD.getHours()).padStart(2,'0') + ':' + String(srD.getMinutes()).padStart(2,'0');
+        if (ST.loc && ST.loc.lat != null) {
+          // Use calcSunTimes (same source as the sun card) -- immune to API timezone quirks
+          if (!_sunCache[dateStr]) {
+            // Use the same sunrise/sunset source as the sun card (API daily data)
+            const _dd = ST.wx.daily;
+            let srH = 6, srM = 0, ssH = 20, ssM = 0;
+            if (_dd && _dd.time && _dd.sunrise && _dd.sunset) {
+              const _idx = _dd.time.indexOf(dateStr);
+              if (_idx >= 0) {
+                // Daily sunrise/sunset are stored as local-time "YYYY-MM-DDTHH:MM"
+                const _srStr = _dd.sunrise[_idx] || '';
+                const _ssStr = _dd.sunset[_idx]  || '';
+                if (_srStr.length >= 16) { srH = parseInt(_srStr.slice(11,13),10); srM = parseInt(_srStr.slice(14,16),10); }
+                if (_ssStr.length >= 16) { ssH = parseInt(_ssStr.slice(11,13),10); ssM = parseInt(_ssStr.slice(14,16),10); }
               } else {
-                const srH = srD.getHours(), srM = srD.getMinutes();
-                const srAmPm = srH >= 12 ? 'pm' : 'am';
-                const srH12 = srH % 12 || 12;
-                hrSunTimeStr = srH12 + ':' + String(srM).padStart(2,'0') + srAmPm;
+                // Day is beyond the daily data window — fall back to astronomical calc
+                const _st = calcSunTimes(ST.loc.lat, ST.loc.lon, new Date(dateStr + 'T12:00:00Z'));
+                const _off = ST.wx.utc_offset_seconds || 0;
+                const _srL = new Date(_st.srT + _off * 1000);
+                const _ssL = new Date(_st.ssT + _off * 1000);
+                srH = _srL.getUTCHours(); srM = _srL.getUTCMinutes();
+                ssH = _ssL.getUTCHours(); ssM = _ssL.getUTCMinutes();
               }
             }
-          } else if (hr === ssHr) {
+            _sunCache[dateStr] = { srH, srM, ssH, ssM };
+          }
+          const _sc = _sunCache[dateStr];
+          if (hr === _sc.srH) {
+            hrSunEmoji = ' ☀️';
+            hrSunMin = _sc.srM;
+            if (ST.cfg.timeFmt === '24h') {
+              hrSunTimeStr = String(_sc.srH).padStart(2,'0') + ':' + String(_sc.srM).padStart(2,'0');
+            } else {
+              const srAmPm = _sc.srH >= 12 ? 'pm' : 'am';
+              hrSunTimeStr = (_sc.srH % 12 || 12) + ':' + String(_sc.srM).padStart(2,'0') + srAmPm;
+            }
+          } else if (hr === _sc.ssH) {
             hrSunEmoji = ' 🌙';
-            if (ssStr) {
-              const ssD = new Date(ssStr);
-              hrSunMin = ssD.getMinutes();
-              if (ST.cfg.timeFmt === '24h') {
-                hrSunTimeStr = String(ssD.getHours()).padStart(2,'0') + ':' + String(ssD.getMinutes()).padStart(2,'0');
-              } else {
-                const ssH = ssD.getHours(), ssM = ssD.getMinutes();
-                const ssAmPm = ssH >= 12 ? 'pm' : 'am';
-                const ssH12 = ssH % 12 || 12;
-                hrSunTimeStr = ssH12 + ':' + String(ssM).padStart(2,'0') + ssAmPm;
-              }
+            hrSunMin = _sc.ssM;
+            if (ST.cfg.timeFmt === '24h') {
+              hrSunTimeStr = String(_sc.ssH).padStart(2,'0') + ':' + String(_sc.ssM).padStart(2,'0');
+            } else {
+              const ssAmPm = _sc.ssH >= 12 ? 'pm' : 'am';
+              hrSunTimeStr = (_sc.ssH % 12 || 12) + ':' + String(_sc.ssM).padStart(2,'0') + ssAmPm;
             }
           }
         }
@@ -11807,9 +11927,12 @@
           + '<div class="hr-val-above" style="' + mainStyle + '">' + mainVal + '</div>'
           + '</div>'
           + (subVal ? '<div class="hr-sub-above">' + subVal + '</div>' : '<div class="hr-sub-above" style="visibility:hidden">·</div>')
-          + '<div class="hr-icon">' + getIconHTML(w.icon, 22, true) + '</div>'
+          + '<div class="hr-icon">' + getIconHTML(w.icon, 22, true,
+            h.precipitation ? (h.precipitation[i] || 0) : null,
+            h.cloudcover ? (h.cloudcover[i] ?? null) : null,
+            isDay) + '</div>'
           + '<div class="hr-time">' + (isNow ? 'Now' : fHour(h.time[i])) + '</div>'
-          + (hrSunEmoji ? '<div class="hr-sun-block" style="left:' + (50 + (hrSunMin / 60) * 100).toFixed(2) + '%"><span class="hr-sun-marker">' + hrSunEmoji.trim() + '</span><span class="hr-sun-time">' + hrSunTimeStr + '</span></div>' : '');
+          + (hrSunEmoji ? '<div class="hr-sun-block" style="left:' + ((hrSunMin / 60) * 100).toFixed(2) + '%"><span class="hr-sun-marker">' + hrSunEmoji.trim() + '</span><span class="hr-sun-time">' + hrSunTimeStr + '</span></div>' : '');
         div._hrRawVal = (() => {
           switch (metric) {
             case 'temp': return h.temperature_2m[i];
@@ -12194,10 +12317,26 @@
             // Build hour items for a given metric
             const buildDayBarGraph = function (metric) {
               // Pre-calculate sunrise/sunset hours for markers
-              const srStr = ST.wx.daily.sunrise[i];
-              const ssStr = ST.wx.daily.sunset[i];
-              const srHr = srStr ? parseInt(srStr.split('T')[1].split(':')[0], 10) : -1;
-              const ssHr = ssStr ? parseInt(ssStr.split('T')[1].split(':')[0], 10) : -1;
+              // Use API daily data (same source as the sun card) for accuracy
+              let srHr = -1, ssHr = -1;
+              {
+                const _dd2 = ST.wx.daily;
+                const _di2 = _dd2 && _dd2.time ? _dd2.time.indexOf(dayDate) : -1;
+                if (_di2 >= 0 && _dd2.sunrise && _dd2.sunset) {
+                  const _srStr2 = _dd2.sunrise[_di2] || '';
+                  const _ssStr2 = _dd2.sunset[_di2]  || '';
+                  if (_srStr2.length >= 16) srHr = parseInt(_srStr2.slice(11,13), 10);
+                  if (_ssStr2.length >= 16) ssHr = parseInt(_ssStr2.slice(11,13), 10);
+                } else if (ST.loc && ST.loc.lat != null) {
+                  // Fallback for days outside the daily data window
+                  const _dayOff2 = ST.wx.utc_offset_seconds || 0;
+                  const _daySt = calcSunTimes(ST.loc.lat, ST.loc.lon, new Date(dayDate + 'T12:00:00Z'));
+                  if (_daySt) {
+                    srHr = new Date(_daySt.srT + _dayOff2 * 1000).getUTCHours();
+                    ssHr = new Date(_daySt.ssT + _dayOff2 * 1000).getUTCHours();
+                  }
+                }
+              }
               // Check if today and get today's date string (used by all metrics)
               // Use the location's UTC offset from the API response so we get the correct
               // date in the location's timezone, not the browser's timezone
@@ -13081,7 +13220,10 @@
                 }
                 return '<div class="day-hr-item' + (isNowHr ? ' day-hr-now' : '') + '">'
                   + '<div class="day-hr-time">' + (isNowHr ? 'Now' : fHour(hTime)) + '</div>'
-                  + '<div class="day-hr-icon">' + getIconHTML(hw.icon, 20, true) + '</div>'
+                  + '<div class="day-hr-icon">' + getIconHTML(hw.icon, 20, true,
+                    h.precipitation ? (h.precipitation[hi2] || 0) : null,
+                    h.cloudcover ? (h.cloudcover[hi2] ?? null) : null,
+                    isDay2) + '</div>'
                   + '<div class="day-hr-metric-val" style="' + mainStyle + '">' + mainVal + '</div>'
                   + (subVal ? '<div class="day-hr-metric-sub">' + subVal + '</div>' : '')
                   + (detailVal && metric === (ST.hrMetric || 'temp') ? '<div class="day-hr-metric-sub" style="font-size:11px;opacity:0.75">' + detailVal + '</div>' : '')
@@ -13152,7 +13294,9 @@
           + '<div class="day-lo" style="bottom:' + _loLblBottom + 'px;">' + lo + '°</div>'
           + '</div>'
           + (pop > 0 ? '<div class="day-pop">' + pop + '%</div>' : '<div style="height:18px"></div>')
-          + '<div class="day-ico">' + getIconHTML(w.icon, 22, true) + '</div>'
+          + '<div class="day-ico">' + getIconHTML(w.icon, 22, true,
+            d.precipitation_sum != null ? ((d.precipitation_sum[i] || 0) / 8) : null,
+            null, true) + '</div>'
           + '<div class="day-name">' + fDay(d.time[i], i) + '</div>';
 
         item.addEventListener('click', function () {
@@ -14398,10 +14542,13 @@
             }).join('');
 
             // Build time row
-            const _srStr1 = ST.wx.daily && ST.wx.daily.sunrise ? ST.wx.daily.sunrise[0] : null;
-            const _ssStr1 = ST.wx.daily && ST.wx.daily.sunset ? ST.wx.daily.sunset[0] : null;
-            const _srHr1 = _srStr1 ? parseInt(_srStr1.slice(11,13), 10) : -1;
-            const _ssHr1 = _ssStr1 ? parseInt(_ssStr1.slice(11,13), 10) : -1;
+            // Use calcSunTimes for reliable local hours (same source as the sun card)
+            const _off1 = ST.wx.utc_offset_seconds || 0;
+            const _date1 = times.length ? times[0].slice(0, 10) : '';
+            const _st1 = (ST.loc && ST.loc.lat != null && _date1)
+              ? calcSunTimes(ST.loc.lat, ST.loc.lon, new Date(_date1 + 'T12:00:00Z')) : null;
+            const _srHr1 = _st1 ? new Date(_st1.srT + _off1 * 1000).getUTCHours() : -1;
+            const _ssHr1 = _st1 ? new Date(_st1.ssT + _off1 * 1000).getUTCHours() : -1;
             const timeRowHTML = '<div class="day-hourly-time-row" style="margin-top:8px">' +
               times.map((time, idx) => {
                 if (idx % 2 !== 0) return '<div class="day-hourly-time-cell"></div>';
@@ -14455,10 +14602,13 @@
               return `<div class="pb-col" data-i="${i}"><div class="pb-bar-area"><div class="pb" style="height:${height}px;background:${color}"></div></div></div>`;
             }).join('');
 
-            const _srStr2 = ST.wx.daily && ST.wx.daily.sunrise ? ST.wx.daily.sunrise[0] : null;
-            const _ssStr2 = ST.wx.daily && ST.wx.daily.sunset ? ST.wx.daily.sunset[0] : null;
-            const _srHr2 = _srStr2 ? parseInt(_srStr2.slice(11,13), 10) : -1;
-            const _ssHr2 = _ssStr2 ? parseInt(_ssStr2.slice(11,13), 10) : -1;
+            // Use calcSunTimes for reliable local hours (same source as the sun card)
+            const _off2 = ST.wx.utc_offset_seconds || 0;
+            const _date2 = times2 && times2.length ? times2[0].slice(0, 10) : '';
+            const _st2 = (ST.loc && ST.loc.lat != null && _date2)
+              ? calcSunTimes(ST.loc.lat, ST.loc.lon, new Date(_date2 + 'T12:00:00Z')) : null;
+            const _srHr2 = _st2 ? new Date(_st2.srT + _off2 * 1000).getUTCHours() : -1;
+            const _ssHr2 = _st2 ? new Date(_st2.ssT + _off2 * 1000).getUTCHours() : -1;
             const timeRowHTML = '<div class="day-hourly-time-row" style="margin-top:8px">' +
               times.map((time, idx) => {
                 if (idx % 2 !== 0) return '<div class="day-hourly-time-cell"></div>';
@@ -14821,7 +14971,9 @@
         // Fixed themes add their body class on top -- their CSS vars override the wt-* gradient
         if (theme && theme.bodyClass) document.body.classList.add(theme.bodyClass);
         document.getElementById('bg-sun').style.opacity = (cw.weathercode <= 1 && cw.is_day) ? '1' : '0';
-        spawnParts(partType(cw.weathercode, cw.is_day));
+        const _bgPrecipMm = (ST.wx && ST.wx.hourly && ST.wx.hourly.precipitation)
+          ? (ST.wx.hourly.precipitation[nowIdx()] || 0) : 0;
+        spawnParts(partType(cw.weathercode, cw.is_day), _bgPrecipMm);
         if (cw.weathercode >= 95) startLightning(); else stopLightning();
       } else {
         if (theme && theme.bodyClass) document.body.classList.add(theme.bodyClass);
@@ -17846,6 +17998,8 @@
       document.querySelectorAll('.seg-b[data-k]').forEach(b => {
         b.classList.toggle('on', String(ST.cfg[b.dataset.k]) === b.dataset.v);
       });
+      const _nn = document.getElementById('nws-model-note');
+      if (_nn) _nn.style.display = ST.cfg.wxModel === 'nws' ? '' : 'none';
       // Toggles -- sync UI to match saved config (don't auto-reset on re-open)
       const togtbl = { showAlerts: 'tog-alerts', showCompass: 'tog-compass', notifTemp: 'tog-notif-temp' };
       for (const [k, id] of Object.entries(togtbl)) {
@@ -18193,7 +18347,11 @@
       btn.classList.add('on');
       save();
       if (k === 'refreshMin') { setupRefresh(); return; }
-      if (k === 'wxModel')    { loadWX(); return; }
+      if (k === 'wxModel') {
+        const _nn = document.getElementById('nws-model-note');
+        if (_nn) _nn.style.display = v === 'nws' ? '' : 'none';
+        loadWX(); return;
+      }
       if (k === 'bgStyle')    { updateBG(); return; }
       if (k === 'fcHours')    { renderHourly(); return; }
       // Units / format / forecast-days -- only repaint what changed
@@ -19631,6 +19789,271 @@
       _networkReady = true; // give up waiting and let loadWX handle its own retries
     }
 
+
+    // ================================================================
+    //  NWS (National Weather Service) weather provider
+    //  US-only; falls back to open-meteo for non-US locations.
+    //  Data source: api.weather.gov gridpoint + text forecast APIs.
+    // ================================================================
+
+    function _nwsParseDuration(d) {
+      // "PT1H"→1  "PT6H"→6  "P1DT"→24  "P1DT6H"→30
+      const m = d.match(/P(?:(\d+)D)?T?(?:(\d+)H)?/);
+      return (parseInt((m && m[1]) || 0) * 24) + parseInt((m && m[2]) || 1);
+    }
+
+    function _nwsExpand(values) {
+      // Expand ISO-8601 period values → { "YYYY-MM-DDTHH": value } keyed in UTC
+      const out = {};
+      for (const { validTime, value } of (values || [])) {
+        const slash = validTime.indexOf('/');
+        const start = new Date(validTime.substring(0, slash));
+        const hrs   = _nwsParseDuration(validTime.substring(slash + 1));
+        for (let h = 0; h < hrs && h < 400; h++) {
+          const key = new Date(start.getTime() + h * 3_600_000).toISOString().substring(0, 13);
+          if (!(key in out)) out[key] = value; // first value wins for overlapping periods
+        }
+      }
+      return out;
+    }
+
+    function _nwsConvertWind(val, uom) {
+      if (!uom) return val;
+      if (uom.includes('knot'))             return val * 1.852;
+      if (uom.includes('m_s-1') || uom.includes('m/s')) return val * 3.6;
+      return val; // assume km/h
+    }
+
+    function _nwsTextToWMO(text) {
+      if (!text) return 0;
+      const t = text.toLowerCase();
+      if (/thunder/.test(t))                            return 95;
+      if (/blizzard|snow.?storm/.test(t))               return 75;
+      if (/snow.?shower|shower.?snow/.test(t))          return 85;
+      if (/heavy.?snow/.test(t))                        return 75;
+      if (/snow/.test(t))                               return 71;
+      if (/freezing rain|sleet|wintry/.test(t))         return 65;
+      if (/heavy.?rain|heavy.?shower/.test(t))          return 65;
+      if (/shower/.test(t))                             return 80;
+      if (/rain/.test(t))                               return 61;
+      if (/drizzle/.test(t))                            return 51;
+      if (/fog/.test(t))                                return 45;
+      if (/overcast/.test(t))                           return 3;
+      if (/mostly cloudy/.test(t))                      return 3;
+      if (/partly cloudy|partly sunny/.test(t))         return 2;
+      if (/mostly sunny|mostly clear|fair/.test(t))     return 1;
+      if (/sunny|clear/.test(t))                        return 0;
+      return 0;
+    }
+
+    async function fetchNWSWeather(lat, lon) {
+      const HDR = { 'Accept': 'application/geo+json',
+                    'User-Agent': 'NimbusWeather/1.0 (weather app)' };
+
+      // Step 1 — resolve coords to NWS grid
+      const ptResp = await fetchWithTimeout(
+        `https://api.weather.gov/points/${lat.toFixed(4)},${lon.toFixed(4)}`,
+        { headers: HDR }, 10000);
+      if (!ptResp.ok) throw new Error('NWS_OUTSIDE_US');
+      const pt = (await safeJson(ptResp)).properties;
+      const { gridId, gridX, gridY, forecast: fcastUrl } = pt;
+
+      // Step 2 — fetch raw gridpoint data and text forecast in parallel
+      const [gridResp, fcastResp] = await Promise.all([
+        fetchWithTimeout(
+          `https://api.weather.gov/gridpoints/${gridId}/${gridX},${gridY}`,
+          { headers: HDR }, 14000),
+        fetchWithTimeout(
+          `${fcastUrl}?units=si`,
+          { headers: HDR }, 12000),
+      ]);
+      if (!gridResp.ok)  throw new Error('NWS gridpoint fetch failed');
+      if (!fcastResp.ok) throw new Error('NWS forecast fetch failed');
+
+      return _normaliseNWS(
+        (await safeJson(gridResp)).properties,
+        (await safeJson(fcastResp)).properties,
+        lat, lon);
+    }
+
+    function _normaliseNWS(grid, fcast, lat, lon) {
+      // Expand every gridpoint value array to per-UTC-hour maps
+      const tempM = _nwsExpand(grid.temperature?.values);
+      const dpM   = _nwsExpand(grid.dewpoint?.values);
+      const rhM   = _nwsExpand(grid.relativeHumidity?.values);
+      const atM   = _nwsExpand(grid.apparentTemperature?.values);
+      const wsM   = _nwsExpand(grid.windSpeed?.values);
+      const wgM   = _nwsExpand(grid.windGust?.values);
+      const wdM   = _nwsExpand(grid.windDirection?.values);
+      const ccM   = _nwsExpand(grid.skyCover?.values);
+      const ppM   = _nwsExpand(grid.probabilityOfPrecipitation?.values);
+      const qpM   = _nwsExpand(grid.quantitativePrecipitation?.values);
+      const snowM = _nwsExpand(grid.snowfallAmount?.values);
+      const visM  = _nwsExpand(grid.visibility?.values);
+
+      // Weather condition text per hour
+      const wxM = {};
+      for (const { validTime, value } of (grid.weather?.values || [])) {
+        const slash = validTime.indexOf('/');
+        const start = new Date(validTime.substring(0, slash));
+        const hrs   = _nwsParseDuration(validTime.substring(slash + 1));
+        const txt   = Array.isArray(value) && value.length ? (value[0].weather || '') : '';
+        for (let h = 0; h < hrs && h < 400; h++) {
+          const key = new Date(start.getTime() + h * 3_600_000).toISOString().substring(0, 13);
+          if (!(key in wxM)) wxM[key] = txt;
+        }
+      }
+
+      // Unit codes for wind fields (can be knots, m/s, or km/h depending on grid)
+      const wsUOM = grid.windSpeed?.uom || '';
+      const wgUOM = grid.windGust?.uom  || wsUOM;
+
+      // Derive UTC offset from the first temperature validTime timestamp
+      let utcOffSec = 0;
+      const firstVT = grid.temperature?.values?.[0]?.validTime || '';
+      const offM = firstVT.substring(0, firstVT.indexOf('/')).match(/([+-])(\d{2}):(\d{2})$/);
+      if (offM) utcOffSec = (offM[1] === '+' ? 1 : -1) * (parseInt(offM[2]) * 3600 + parseInt(offM[3]) * 60);
+
+      // Build hourly arrays (up to 168 h / 7 days)
+      const allKeys = Object.keys(tempM).sort().slice(0, 168);
+
+      const times=[], temp=[], pp=[], precip=[], rain=[], snow=[], wcode=[];
+      const ws=[], wg=[], wd=[], rh=[], at=[], dp=[], vis=[], cc=[], uvIdx=[], pres=[];
+
+      for (const key of allKeys) {
+        // Convert UTC hour key → local time string (open-meteo style — no offset suffix)
+        const locDate = new Date(new Date(key + ':00:00Z').getTime() + utcOffSec * 1000);
+        times.push(locDate.toISOString().substring(0, 16)); // "2024-01-15T14:00"
+
+        const tC = tempM[key] ?? 15;
+        temp.push(tC);
+        pp.push(ppM[key] ?? 0);
+        const qp = qpM[key] ?? 0;          // mm (for the period, grids are 1-h)
+        precip.push(qp);
+        rain.push(qp);
+        snow.push((snowM[key] ?? 0) / 10); // mm → cm (open-meteo snowfall unit)
+        ws.push(_nwsConvertWind(wsM[key] ?? 0, wsUOM));
+        wg.push(_nwsConvertWind(wgM[key] ?? wsM[key] ?? 0, wgUOM));
+        wd.push(wdM[key] ?? 0);
+        rh.push(rhM[key] ?? 50);
+        at.push(atM[key] ?? tC);
+        dp.push(dpM[key] ?? null);
+        vis.push(visM[key] ?? null);  // metres
+        cc.push(ccM[key] ?? 0);       // % sky cover — NWS observed, not modelled
+        uvIdx.push(null);             // NWS gridpoint doesn't expose UV index
+        pres.push(null);
+        wcode.push(_nwsTextToWMO(wxM[key] || ''));
+      }
+
+      // Build daily arrays from text forecast periods (?units=si → temps in °C)
+      const periods = fcast.periods || [];
+      const dayP    = periods.filter(p => p.isDaytime);
+      const nightP  = periods.filter(p => !p.isDaytime);
+
+      const dTime=[], dMax=[], dMin=[], dSR=[], dSS=[];
+      const dPS=[], dPM=[], dWM=[], dUV=[], dWC=[];
+
+      for (let i = 0; i < Math.min(dayP.length, 7); i++) {
+        const dp2 = dayP[i];
+        const np  = nightP[i] || null;
+
+        const startMs = new Date(dp2.startTime).getTime() + utcOffSec * 1000;
+        const dateStr = new Date(startMs).toISOString().substring(0, 10);
+        dTime.push(dateStr);
+
+        const toC = v => dp2.temperatureUnit === 'F' ? (v - 32) * 5/9 : v;
+        dMax.push(toC(dp2.temperature));
+        dMin.push(np ? (np.temperatureUnit === 'F' ? (np.temperature - 32) * 5/9 : np.temperature) : toC(dp2.temperature) - 8);
+
+        dPM.push(Math.max(dp2.probabilityOfPrecipitation?.value ?? 0,
+                          np?.probabilityOfPrecipitation?.value ?? 0));
+
+        let pSum = 0, wMax = 0;
+        times.forEach((t, j) => {
+          if (t.startsWith(dateStr)) {
+            pSum += precip[j] || 0;
+            if (ws[j] > wMax) wMax = ws[j];
+          }
+        });
+        dPS.push(pSum);
+        dWM.push(wMax);
+        dWC.push(_nwsTextToWMO(dp2.shortForecast || ''));
+        dUV.push(null);
+
+        // Compute sunrise/sunset with the same helper the sunrise card uses
+        try {
+          const st = calcSunTimes(lat, lon, new Date(startMs));
+          const fmt = ms => new Date(ms + utcOffSec * 1000).toISOString().substring(0, 16);
+          dSR.push(fmt(st.srT));
+          dSS.push(fmt(st.ssT));
+        } catch (_) {
+          dSR.push(dateStr + 'T06:00');
+          dSS.push(dateStr + 'T20:00');
+        }
+      }
+
+      // Pad to 7 days if NWS returned fewer periods
+      while (dTime.length < 7) {
+        const prev = dTime[dTime.length - 1] || new Date().toISOString().substring(0, 10);
+        const next = new Date(new Date(prev).getTime() + 86_400_000).toISOString().substring(0, 10);
+        dTime.push(next); dMax.push(20); dMin.push(10);
+        dSR.push(next + 'T06:00'); dSS.push(next + 'T20:00');
+        dPS.push(0); dPM.push(0); dWM.push(0); dUV.push(null); dWC.push(0);
+      }
+
+      // Current conditions — pick the hourly slot closest to now
+      const nowKey  = new Date().toISOString().substring(0, 13);
+      const ni      = Math.max(0, allKeys.findIndex(k => k >= nowKey));
+      const nowLocH = new Date(new Date(allKeys[ni] + ':00:00Z').getTime() + utcOffSec * 1000).getUTCHours();
+
+      return {
+        latitude: lat, longitude: lon,
+        utc_offset_seconds: utcOffSec,
+        _source: 'nws',
+        current_weather: {
+          time:          times[ni] || '',
+          temperature:   temp[ni]  ?? 15,
+          weathercode:   wcode[ni] ?? 0,
+          windspeed:     ws[ni]    ?? 0,
+          winddirection: wd[ni]    ?? 0,
+          is_day:        (nowLocH >= 6 && nowLocH < 21) ? 1 : 0,
+          apparent_temperature: at[ni] ?? temp[ni] ?? 15,
+        },
+        hourly: {
+          time: times,
+          temperature_2m:           temp,
+          precipitation_probability: pp,
+          precipitation:             precip,
+          rain,
+          snowfall:                  snow,
+          weather_code:              wcode,
+          wind_speed_10m:            ws,
+          wind_gusts_10m:            wg,
+          wind_direction_10m:        wd,
+          relative_humidity_2m:      rh,
+          apparent_temperature:      at,
+          dew_point_2m:              dp,
+          visibility:                vis,
+          uv_index:                  uvIdx,
+          cloudcover:                cc,
+          surface_pressure:          pres,
+        },
+        daily: {
+          time:                          dTime,
+          weather_code:                  dWC,
+          temperature_2m_max:            dMax,
+          temperature_2m_min:            dMin,
+          sunrise:                       dSR,
+          sunset:                        dSS,
+          precipitation_sum:             dPS,
+          precipitation_probability_max: dPM,
+          wind_speed_10m_max:            dWM,
+          uv_index_max:                  dUV,
+        },
+      };
+    }
+
+    // ================================================================
     async function loadWX(retries = 3, _bgRefresh = false) {
       const gen = ++ST.loadGen;
       const ldMsg = document.getElementById('ld-msg');
@@ -19679,7 +20102,28 @@
           });
           const aqiPromise = fetchAQI(ST.loc.lat, ST.loc.lon).catch(() => null);
 
-          {
+          // ── NWS path (US-only) ──────────────────────────────────────
+          if (ST.cfg.wxModel === 'nws') {
+            try {
+              wx = await fetchNWSWeather(ST.loc.lat, ST.loc.lon);
+              if (gen !== ST.loadGen) return false;
+            } catch (nwsErr) {
+              if (gen !== ST.loadGen) return false;
+              if (String(nwsErr).includes('NWS_OUTSIDE_US')) {
+                showToast('⚠️ NWS only covers the US — switching to Auto');
+                ST.cfg.wxModel = 'best_match';
+                document.querySelectorAll('.seg-b[data-k="wxModel"]').forEach(b =>
+                  b.classList.toggle('on', b.dataset.v === 'best_match'));
+                const _nn = document.getElementById('nws-model-note');
+                if (_nn) _nn.style.display = 'none';
+                save();
+              }
+              // fall through to open-meteo below
+            }
+          }
+
+          // ── open-meteo path (default / NWS fallback) ─────────────
+          if (!wx) {
             const p = new URLSearchParams({
               latitude: ST.loc.lat, longitude: ST.loc.lon,
               hourly: 'temperature_2m,precipitation_probability,precipitation,rain,snowfall,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,relative_humidity_2m,apparent_temperature,dew_point_2m,visibility,uv_index,cloudcover,surface_pressure',
@@ -19688,7 +20132,8 @@
               current: 'temperature_2m,weather_code,wind_speed_10m,wind_direction_10m,is_day,apparent_temperature',
               forecast_days: 16, timezone: 'auto',
             });
-            if (ST.cfg.wxModel && ST.cfg.wxModel !== 'best_match') p.set('models', ST.cfg.wxModel);
+            const mdl = ST.cfg.wxModel;
+            if (mdl && mdl !== 'best_match' && mdl !== 'nws') p.set('models', mdl);
             const r = await fetchWithTimeout(`https://api.open-meteo.com/v1/forecast?${p}`, { cache: 'no-store' }, 14000);
             if (gen !== ST.loadGen) return false;
             if (!r.ok) {
