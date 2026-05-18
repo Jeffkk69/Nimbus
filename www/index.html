@@ -13572,6 +13572,42 @@
         // Just update the shared metric state without touching the hourly card UI
         ST.hrMetric = metric;
       });
+
+      // Auto-open the first day (Today) by default
+      requestAnimationFrame(function () {
+        const firstItem = scrollInner.querySelector('.day-item');
+        if (!firstItem || !firstItem._detailHTML) return;
+        firstItem.classList.add('open');
+        detailPanel.innerHTML = firstItem._detailHTML;
+        detailPanel.classList.add('open');
+        const currentMetric = ST.hrMetric || 'temp';
+        const currentDef = PILL_DEFS.find(function (p) { return p.id === currentMetric; }) || PILL_DEFS[0];
+        detailPanel.querySelectorAll('.day-hr-metric-menu-item').forEach(function (it) {
+          it.classList.toggle('active', it.dataset.metric === currentMetric);
+        });
+        detailPanel.querySelectorAll('.day-hr-metric-btn span:first-child').forEach(function (lbl) {
+          lbl.textContent = currentDef.icon + ' ' + currentDef.label.split(' ')[0];
+        });
+        wireDayMetricBtn(detailPanel);
+        var builder0 = window['_dayHrBuilder_0'];
+        var barBuilder0 = window['_dayBarGraphBuilder_0'];
+        if (builder0) {
+          var hourlyInner = detailPanel.querySelector('.day-hourly-inner');
+          if (hourlyInner) hourlyInner.innerHTML = builder0(currentMetric);
+        }
+        if (barBuilder0) {
+          var bargraph0 = detailPanel.querySelector('.day-hourly-bar-graph-wrap');
+          if (bargraph0) bargraph0.innerHTML = barBuilder0(currentMetric);
+        }
+        // Adjust container height to fit expanded panel
+        requestAnimationFrame(function () {
+          setTimeout(function () {
+            var totalHeight = scrollInner.scrollHeight + detailPanel.scrollHeight + 20;
+            var maxVh = Math.min((totalHeight / window.innerHeight) * 100, 95);
+            el.style.maxHeight = maxVh + 'vh';
+          }, 0);
+        });
+      });
     }
 
     function setDayHrMetric(metric, dayIdx) {
