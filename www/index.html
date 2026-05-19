@@ -4258,6 +4258,33 @@
       margin-bottom: 4px;
     }
 
+    #dc-minutecast {
+      padding: 12px;
+    }
+
+    #dc-minutecast .dc-lbl {
+      margin-bottom: 4px;
+    }
+
+    #dc-minutecast .dc-val {
+      font-size: 20px !important;
+      margin-bottom: 2px;
+    }
+
+    #dc-minutecast .dc-unit {
+      font-size: 13px;
+    }
+
+    .mc-time-lbl {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-3);
+      text-align: center;
+      margin-top: 4px;
+      white-space: nowrap;
+      letter-spacing: 0.2px;
+    }
+
     .pb {
       width: 100%;
       border-radius: 2px 2px 0 0;
@@ -9287,7 +9314,7 @@
         homeLocation: null, cardHue: 0, cardColor: '', owmApiKey: '',
         notifTemp: false,
         mapLayers: { basemapLight: false, wind: true, cloud: false, hurricane: false, precipitation_new: false, rain_new: false, temp_new: false, wind_new: false, pressure_new: false, nws_alerts: false, nws_warnings: false },
-        cards: ['hourly', 'forecast', 'wind', 'humidity', 'uv', 'aqi', 'pressure', 'visibility', 'dewpoint', 'sunrise', 'moon', 'cloudcover', 'feels', 'radar', 'marine'],
+        cards: ['hourly', 'forecast', 'minutecast', 'wind', 'humidity', 'uv', 'aqi', 'pressure', 'visibility', 'dewpoint', 'sunrise', 'moon', 'cloudcover', 'feels', 'radar', 'marine'],
         hiddenCards: [],
         pills: ['temp', 'wind', 'humidity', 'visibility', 'dewpoint', 'pressure', 'cloud', 'uv'],
         hiddenPills: [],
@@ -13597,7 +13624,10 @@
         }
         if (barBuilder0) {
           var bargraph0 = detailPanel.querySelector('.day-hourly-bar-graph-wrap');
-          if (bargraph0) bargraph0.innerHTML = barBuilder0(currentMetric);
+          if (bargraph0) {
+            bargraph0.innerHTML = barBuilder0(currentMetric);
+            setupBarGraphInteraction(bargraph0, currentMetric, 0);
+          }
         }
         // Adjust container height to fit expanded panel
         requestAnimationFrame(function () {
@@ -14381,7 +14411,7 @@
             grid.appendChild(cardLbl);
           }
           const dc = document.createElement('div');
-          dc.className = 'dc card-reveal' + (['sunrise', 'moon', 'precip', 'marine'].includes(id) ? ' dc-full' : '');
+          dc.className = 'dc card-reveal' + (['sunrise', 'moon', 'precip', 'minutecast', 'marine'].includes(id) ? ' dc-full' : '');
           dc.id = 'dc-' + id;
           try { dc.innerHTML = cards[id](); } catch (e) { dc.innerHTML = '<div class="dc-lbl">' + id + '</div>'; }
           grid.appendChild(dc);
@@ -14684,10 +14714,88 @@
       `;
         },
 
+        minutecast: () => {
+          const m15 = ST.wx.minutely_15;
+          const ni2 = nowIdx();
 
+          // Determine if rain or snow dominates the current hour
+          const curRain = h.rain ? (h.rain[ni2] || 0) : (h.precipitation ? (h.precipitation[ni2] || 0) : 0);
+          const curSnow = h.snowfall ? ((h.snowfall[ni2] || 0) * 10) : 0;
+          const isSnow = curSnow > curRain;
+          const icon = isSnow ? '❄️' : '🌧️';
+          const rainColor = 'linear-gradient(to top, color-mix(in srgb, var(--accent) 85%, transparent), color-mix(in srgb, var(--accent) 55%, transparent))';
+          const snowColor = 'linear-gradient(to top,#bfdbfe,#f0f9ff)';
+          const barColor = isSnow ? snowColor : rainColor;
+
+          function buildMcBars(bars, labels) {
+            const mx = Math.max(...bars, 0.5);
+            return bars.map((v, i) => {
+              const height = v > 0 ? Math.max(v / mx * 80, 4) : 0;
+              return `<div class="pb-col">
+                <div class="pb-bar-area"><div class="pb" style="height:${height}px;background:${barColor}"></div></div>
+                <div class="mc-time-lbl">${labels[i]}</div>
+              </div>`;
+            }).join('');
+          }
+
+          // If minutely_15 data is available, use it (next 8 × 15-min intervals = 2 hours)
+          if (m15 && m15.time && m15.time.length) {
+            const now = Date.now();
+            let ni15 = 0;
+            for (let i = 0; i < m15.time.length - 1; i++) {
+              if (new Date(m15.time[i]).getTime() <= now) ni15 = i;
+              else break;
+            }
+            const count = Math.min(8, m15.time.length - ni15);
+            const rain15 = (m15.rain || m15.precipitation || []).slice(ni15, ni15 + count);
+            const snow15 = (m15.snowfall || []).slice(ni15, ni15 + count).map(v => (v || 0) * 10);
+            const bars = isSnow ? snow15 : rain15;
+            const labels = bars.map((_, i) => i === 0 ? 'Now' : '+' + (i * 15) + 'm');
+
+            // Smart status description
+            let desc = '';
+            if (bars[0] > 0 && bars.slice(0, 4).every(v => v > 0)) {
+              desc = 'Continuing this hour';
+            } else if (bars[0] > 0) {
+              const stopAt = bars.findIndex((v, i) => i > 0 && v === 0);
+              desc = stopAt > 0 ? 'Ending in ~' + (stopAt * 15) + ' min' : 'Continuing';
+            } else {
+              const startAt = bars.findIndex(v => v > 0);
+              desc = startAt > 0 ? 'Starting in ~' + (startAt * 15) + ' min' : 'None expected';
+            }
+
+            const nowVal = bars[0] || 0;
+            return `
+              <div class="dc-lbl">${icon} Minute Cast</div>
+              <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:2px">
+                <div class="dc-val" style="font-size:32px">${fPrecip(nowVal)}<span class="dc-unit"> now</span></div>
+                <div style="font-size:13px;color:var(--text-3);text-align:right;padding-left:8px">${desc}</div>
+              </div>
+              <div class="precip-bars" style="height:auto;padding-top:0;margin-top:8px">
+                ${buildMcBars(bars, labels)}
+              </div>
+            `;
+          }
+
+          // Fallback: hourly view when minutely_15 isn't in the payload yet
+          const rainH = (h.rain || h.precipitation || []).slice(ni2, ni2 + 6);
+          const snowH = (h.snowfall || []).slice(ni2, ni2 + 6).map(v => (v || 0) * 10);
+          const fallbackBars = isSnow ? snowH : rainH;
+          const fallbackLabels = fallbackBars.map((_, i) => i === 0 ? 'Now' : '+' + i + 'h');
+          const nowValFb = fallbackBars[0] || 0;
+          return `
+            <div class="dc-lbl">${icon} Minute Cast</div>
+            <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:2px">
+              <div class="dc-val" style="font-size:32px">${fPrecip(nowValFb)}<span class="dc-unit"> this hour</span></div>
+              <div style="font-size:13px;color:var(--text-3);text-align:right;padding-left:8px">Hourly view</div>
+            </div>
+            <div class="precip-bars" style="height:auto;padding-top:0;margin-top:8px">
+              ${buildMcBars(fallbackBars, fallbackLabels)}
+            </div>
+          `;
+        },
 
         moon: () => {
-          if (!ST.moonPhase) ST.moonPhase = getMoonPhase(new Date());
           const mp = ST.moonPhase;
           const nextLabel = mp.fraction < 0.03 || mp.fraction > 0.97 ? 'Full Moon in ~14 days'
             : mp.fraction > 0.47 && mp.fraction < 0.53 ? 'New Moon in ~14 days'
@@ -14902,6 +15010,13 @@
             const snowCm = h.snowfall ? sliceHours(h.snowfall, ni2, 24) : rainBars.map(() => 0);
             const snowTot = snowCm.reduce((a, b) => a + (b || 0) * 10, 0);
             if (rainTot <= 0 && snowTot <= 0) continue;
+          }
+          // Hide the minutecast card when the current hour has no rain or snow
+          if (id === 'minutecast') {
+            const ni2 = nowIdx();
+            const curRain = h.rain ? (h.rain[ni2] || 0) : (h.precipitation ? (h.precipitation[ni2] || 0) : 0);
+            const curSnow = h.snowfall ? ((h.snowfall[ni2] || 0) * 10) : 0;
+            if (curRain <= 0 && curSnow <= 0) continue;
           }
           batch.push(id);
         }
@@ -18479,7 +18594,7 @@
           ST.cfg.cards = (ST.cfg.cards || []).filter(id => id !== 'conditions');
           if (!ST.cfg.hiddenCards) ST.cfg.hiddenCards = [];
           if (!ST.cfg.mapLayers) ST.cfg.mapLayers = { basemapLight: false, wind: true, cloud: false, hurricane: false, precipitation_new: false, rain_new: false, temp_new: false, wind_new: false, pressure_new: false, nws_alerts: false, nws_warnings: false };
-          const defaultCards = ['hourly', 'forecast', 'wind', 'humidity', 'uv', 'aqi', 'pressure', 'visibility', 'dewpoint', 'sunrise', 'moon', 'cloudcover', 'feels', 'radar', 'marine'];
+          const defaultCards = ['hourly', 'forecast', 'minutecast', 'wind', 'humidity', 'uv', 'aqi', 'pressure', 'visibility', 'dewpoint', 'sunrise', 'moon', 'cloudcover', 'feels', 'radar', 'marine'];
           for (const id of defaultCards) {
             if (!ST.cfg.cards.includes(id)) ST.cfg.cards.push(id);
           }
@@ -20164,6 +20279,7 @@
               latitude: ST.loc.lat, longitude: ST.loc.lon,
               hourly: 'temperature_2m,precipitation_probability,precipitation,rain,snowfall,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,relative_humidity_2m,apparent_temperature,dew_point_2m,visibility,uv_index,cloudcover,surface_pressure',
               daily: 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,uv_index_max',
+              minutely_15: 'precipitation,rain,snowfall',
               // Use modern current= instead of deprecated current_weather=true
               current: 'temperature_2m,weather_code,wind_speed_10m,wind_direction_10m,is_day,apparent_temperature',
               forecast_days: 16, timezone: 'auto',
