@@ -22451,11 +22451,12 @@ self.addEventListener('fetch', e => {
     // ----------------------------------------------------------------------------
 
     // ---- PULL-TO-REFRESH -------------------------------------------------------
-    // Native overscroll is disabled (overscroll-behavior:none), so we implement
-    // a lightweight JS-based pull-to-refresh here.
+    // Only activates when the touch begins inside #hero (the temperature / hero
+    // section). touchmove and touchend stay on document so the gesture still
+    // works if the finger drifts outside the hero while pulling.
     (function () {
       var startY = 0, curDY = 0, pulling = false, triggered = false;
-      var THRESHOLD = 72; // px of drag needed to fire a refresh
+      var THRESHOLD = 72; // px of downward drag needed to fire a refresh
       var ind = null;
 
       function getInd() {
@@ -22475,7 +22476,6 @@ self.addEventListener('fetch', e => {
           'transition:height 0.18s ease,background 0.18s ease',
           'background:rgba(0,0,0,0)',
         ].join(';');
-        // Spinner ring
         var ring = document.createElement('div');
         ring.style.cssText = [
           'width:32px', 'height:32px',
@@ -22491,8 +22491,7 @@ self.addEventListener('fetch', e => {
       }
 
       function setHeight(h) {
-        var i = getInd();
-        var ring = i.firstChild;
+        var i = getInd(), ring = i.firstChild;
         var progress = Math.min(h / THRESHOLD, 1);
         i.style.height = Math.min(h * 0.55, 50) + 'px';
         i.style.background = progress >= 1
@@ -22508,32 +22507,20 @@ self.addEventListener('fetch', e => {
         i.style.height = '0';
         i.style.background = 'rgba(0,0,0,0)';
         if (i.firstChild) i.firstChild.style.opacity = '0';
-        setTimeout(then || function(){}, 180);
+        setTimeout(then || function () {}, 180);
       }
 
-      function isInsideScrolledEl(target) {
-        // Don't trigger PTR if touch starts inside a sub-scrollable element
-        // that is itself scrolled down (e.g., drawers, modals).
-        var el = target;
-        while (el && el !== document.documentElement) {
-          if (el !== document.body) {
-            var ov = window.getComputedStyle(el).overflowY;
-            if ((ov === 'auto' || ov === 'scroll') && el.scrollTop > 0) return true;
-          }
-          el = el.parentElement;
-        }
-        return false;
-      }
-
+      // touchstart: only arm if the finger went down inside #hero
       document.addEventListener('touchstart', function (e) {
         triggered = false;
-        if (window.scrollY > 2) return;            // not at top
-        if (isInsideScrolledEl(e.target)) return;  // inside a modal/drawer
+        var hero = document.getElementById('hero');
+        if (!hero || !hero.contains(e.target)) return; // must start in hero
         startY = e.touches[0].clientY;
         curDY = 0;
         pulling = true;
       }, { passive: true });
 
+      // touchmove / touchend on document so dragging outside hero still works
       document.addEventListener('touchmove', function (e) {
         if (!pulling) return;
         var dy = e.touches[0].clientY - startY;
@@ -22547,13 +22534,9 @@ self.addEventListener('fetch', e => {
         pulling = false;
         if (curDY >= THRESHOLD && !triggered) {
           triggered = true;
-          // Keep indicator visible briefly, then refresh
           collapse(function () {
-            if (typeof doRefresh === 'function') {
-              doRefresh(false);
-            } else {
-              window.location.reload();
-            }
+            if (typeof doRefresh === 'function') doRefresh(false);
+            else window.location.reload();
           });
         } else {
           collapse();
