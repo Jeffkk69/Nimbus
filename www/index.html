@@ -22398,6 +22398,8 @@ self.addEventListener('fetch', e => {
       if (appInitialized) return;
       if (document.readyState === 'loading') return;
       appInitialized = true;
+      // Always start at the very top of the page
+      window.scrollTo(0, 0);
 
 
       try {
@@ -22439,12 +22441,132 @@ self.addEventListener('fetch', e => {
 
     // 2. pageshow -- fires on bfcache restore (back/forward navigation or resume)
     window.addEventListener('pageshow', function (e) {
+      // Always land at the top of the page
+      window.scrollTo(0, 0);
       if (e.persisted) {
         // Page was restored from bfcache -- force a clean reload
         window.location.reload();
       }
     });
     // ----------------------------------------------------------------------------
+
+    // ---- PULL-TO-REFRESH -------------------------------------------------------
+    // Native overscroll is disabled (overscroll-behavior:none), so we implement
+    // a lightweight JS-based pull-to-refresh here.
+    (function () {
+      var startY = 0, curDY = 0, pulling = false, triggered = false;
+      var THRESHOLD = 72; // px of drag needed to fire a refresh
+      var ind = null;
+
+      function getInd() {
+        if (ind) return ind;
+        ind = document.createElement('div');
+        ind.id = 'ptr-bar';
+        ind.style.cssText = [
+          'position:fixed',
+          'top:0', 'left:0', 'right:0',
+          'z-index:10000',
+          'display:flex',
+          'align-items:center',
+          'justify-content:center',
+          'height:0',
+          'overflow:hidden',
+          'pointer-events:none',
+          'transition:height 0.18s ease,background 0.18s ease',
+          'background:rgba(0,0,0,0)',
+        ].join(';');
+        // Spinner ring
+        var ring = document.createElement('div');
+        ring.style.cssText = [
+          'width:32px', 'height:32px',
+          'border-radius:50%',
+          'border:3px solid rgba(255,255,255,0.15)',
+          'border-top-color:#60a5fa',
+          'opacity:0',
+          'transition:opacity 0.15s,transform 0.1s',
+        ].join(';');
+        ind.appendChild(ring);
+        document.body.appendChild(ind);
+        return ind;
+      }
+
+      function setHeight(h) {
+        var i = getInd();
+        var ring = i.firstChild;
+        var progress = Math.min(h / THRESHOLD, 1);
+        i.style.height = Math.min(h * 0.55, 50) + 'px';
+        i.style.background = progress >= 1
+          ? 'rgba(96,165,250,0.12)'
+          : 'rgba(0,0,0,' + (progress * 0.18) + ')';
+        ring.style.opacity = Math.min(progress * 1.8, 1);
+        ring.style.transform = 'rotate(' + (progress * 540) + 'deg)';
+        ring.style.borderTopColor = progress >= 1 ? '#60a5fa' : 'rgba(255,255,255,0.75)';
+      }
+
+      function collapse(then) {
+        var i = getInd();
+        i.style.height = '0';
+        i.style.background = 'rgba(0,0,0,0)';
+        if (i.firstChild) i.firstChild.style.opacity = '0';
+        setTimeout(then || function(){}, 180);
+      }
+
+      function isInsideScrolledEl(target) {
+        // Don't trigger PTR if touch starts inside a sub-scrollable element
+        // that is itself scrolled down (e.g., drawers, modals).
+        var el = target;
+        while (el && el !== document.documentElement) {
+          if (el !== document.body) {
+            var ov = window.getComputedStyle(el).overflowY;
+            if ((ov === 'auto' || ov === 'scroll') && el.scrollTop > 0) return true;
+          }
+          el = el.parentElement;
+        }
+        return false;
+      }
+
+      document.addEventListener('touchstart', function (e) {
+        triggered = false;
+        if (window.scrollY > 2) return;            // not at top
+        if (isInsideScrolledEl(e.target)) return;  // inside a modal/drawer
+        startY = e.touches[0].clientY;
+        curDY = 0;
+        pulling = true;
+      }, { passive: true });
+
+      document.addEventListener('touchmove', function (e) {
+        if (!pulling) return;
+        var dy = e.touches[0].clientY - startY;
+        if (dy <= 0) { pulling = false; collapse(); return; }
+        curDY = dy;
+        setHeight(dy);
+      }, { passive: true });
+
+      document.addEventListener('touchend', function () {
+        if (!pulling) return;
+        pulling = false;
+        if (curDY >= THRESHOLD && !triggered) {
+          triggered = true;
+          // Keep indicator visible briefly, then refresh
+          collapse(function () {
+            if (typeof doRefresh === 'function') {
+              doRefresh(false);
+            } else {
+              window.location.reload();
+            }
+          });
+        } else {
+          collapse();
+        }
+        curDY = 0;
+      });
+
+      document.addEventListener('touchcancel', function () {
+        pulling = false; curDY = 0;
+        collapse();
+      });
+    })();
+    // ---------------------------------------------------------------------------
 
   </script>
   <!-- HISTORICAL WEATHER MODAL -->
