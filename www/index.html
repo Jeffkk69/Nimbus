@@ -4259,30 +4259,127 @@
     }
 
     #dc-minutecast {
-      padding: 12px;
+      padding: 14px;
+      overflow: visible !important;
     }
 
     #dc-minutecast .dc-lbl {
       margin-bottom: 4px;
     }
 
-    #dc-minutecast .dc-val {
-      font-size: 20px !important;
-      margin-bottom: 2px;
+    #dc-minutecast .day-hourly-bar-graph {
+      overflow: visible;
     }
 
-    #dc-minutecast .dc-unit {
-      font-size: 13px;
+    .mc-rain-legend-box {
+      background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 90%, transparent) 0%, color-mix(in srgb, var(--accent) 70%, transparent) 100%);
     }
 
-    .mc-time-lbl {
-      font-size: 10px;
-      font-weight: 600;
-      color: var(--text-3);
-      text-align: center;
-      margin-top: 4px;
-      white-space: nowrap;
-      letter-spacing: 0.2px;
+    .mc-snow-legend-box {
+      background: linear-gradient(135deg, rgba(191,219,254,0.9) 0%, rgba(240,249,255,0.7) 100%);
+    }
+
+    .mc-rain-part {
+      width: 68%;
+      background:
+        linear-gradient(90deg,
+          rgba(255,255,255,0) 0%,
+          rgba(255,255,255,0.28) 30%,
+          rgba(255,255,255,0.08) 60%,
+          rgba(0,0,0,0.18) 100%),
+        linear-gradient(180deg,
+          color-mix(in srgb, var(--accent) 95%, white) 0%,
+          color-mix(in srgb, var(--accent) 85%, transparent) 45%,
+          color-mix(in srgb, var(--accent) 65%, transparent) 100%);
+      min-height: 6px;
+      border-radius: 100px;
+      transition: background 0.18s, height 0.18s, box-shadow 0.18s, width 0.18s;
+      box-shadow:
+        0 0 14px color-mix(in srgb, var(--accent) 55%, transparent),
+        inset 2px 3px 6px rgba(255,255,255,0.35),
+        inset -2px -3px 6px rgba(0,0,0,0.25),
+        2px 3px 8px rgba(0,0,0,0.35);
+    }
+
+    .mc-snow-part {
+      width: 68%;
+      background:
+        linear-gradient(90deg,
+          rgba(255,255,255,0) 0%,
+          rgba(255,255,255,0.35) 30%,
+          rgba(255,255,255,0.10) 60%,
+          rgba(0,0,0,0.12) 100%),
+        linear-gradient(180deg,
+          rgba(220,240,255,0.98) 0%,
+          rgba(191,219,254,0.88) 45%,
+          rgba(147,197,253,0.72) 100%);
+      min-height: 6px;
+      border-radius: 100px;
+      transition: background 0.18s, height 0.18s, box-shadow 0.18s, width 0.18s;
+      box-shadow:
+        0 0 14px rgba(191,219,254,0.55),
+        inset 2px 3px 6px rgba(255,255,255,0.45),
+        inset -2px -3px 6px rgba(100,160,220,0.3),
+        2px 3px 8px rgba(0,0,0,0.3);
+    }
+
+    .day-hourly-bar-item-stacked:hover .mc-rain-part {
+      background:
+        linear-gradient(90deg,
+          rgba(255,255,255,0) 0%,
+          rgba(255,255,255,0.38) 30%,
+          rgba(255,255,255,0.12) 60%,
+          rgba(0,0,0,0.14) 100%),
+        linear-gradient(180deg,
+          color-mix(in srgb, var(--accent) 100%, white) 0%,
+          color-mix(in srgb, var(--accent) 92%, transparent) 45%,
+          color-mix(in srgb, var(--accent) 78%, transparent) 100%);
+      box-shadow:
+        0 0 22px color-mix(in srgb, var(--accent) 75%, transparent),
+        inset 2px 3px 8px rgba(255,255,255,0.45),
+        inset -2px -3px 8px rgba(0,0,0,0.3),
+        3px 5px 12px rgba(0,0,0,0.45);
+      width: 78%;
+    }
+
+    .day-hourly-bar-item-stacked:hover .mc-snow-part {
+      background:
+        linear-gradient(90deg,
+          rgba(255,255,255,0) 0%,
+          rgba(255,255,255,0.45) 30%,
+          rgba(255,255,255,0.14) 60%,
+          rgba(0,0,0,0.10) 100%),
+        linear-gradient(180deg,
+          rgba(235,248,255,0.99) 0%,
+          rgba(191,219,254,0.95) 45%,
+          rgba(147,197,253,0.82) 100%);
+      box-shadow:
+        0 0 22px rgba(191,219,254,0.8),
+        inset 2px 3px 8px rgba(255,255,255,0.55),
+        inset -2px -3px 8px rgba(100,160,220,0.35),
+        3px 5px 12px rgba(0,0,0,0.38);
+      width: 78%;
+    }
+
+    .day-hourly-bar-item-stacked.active .mc-rain-part,
+    .day-hourly-bar-item-stacked.active .mc-snow-part {
+      background:
+        linear-gradient(90deg,
+          rgba(255,255,255,0) 0%,
+          rgba(255,255,255,0.55) 28%,
+          rgba(255,255,255,0.18) 60%,
+          rgba(200,220,255,0.1) 100%),
+        linear-gradient(180deg,
+          rgba(255,255,255,1) 0%,
+          rgba(245,250,255,0.95) 50%,
+          rgba(230,240,255,0.88) 100%) !important;
+      box-shadow:
+        0 0 32px rgba(255,255,255,0.95),
+        0 0 0 2px rgba(255,255,255,0.6),
+        inset 2px 3px 8px rgba(255,255,255,0.9),
+        inset -2px -3px 8px rgba(180,200,240,0.4),
+        3px 6px 14px rgba(0,0,0,0.5) !important;
+      width: 82% !important;
     }
 
     .pb {
@@ -9327,6 +9424,7 @@
     const CARD_DEFS = [
       { id: 'hourly', icon: '⏱', label: 'Hourly' },
       { id: 'forecast', icon: '📅', label: 'Daily' },
+      { id: 'minutecast', icon: '🌧', label: 'Minute Cast' },
       { id: 'sunrise', icon: '🌅', label: 'Sun' },
       { id: 'moon', icon: '🌙', label: 'Moon Phase' },
       { id: 'radar', icon: '🗺', label: 'Radar Map' },
@@ -14139,6 +14237,94 @@
       if (tip) tip.classList.remove('visible');
     }
 
+    /* ── Minute Cast bar scrub (matrix-style .day-hourly-bar-item-stacked) ── */
+    window._mcData = null;
+
+    function mcScrub(e, graphId) {
+      const d = window._mcData;
+      if (!d) return;
+      e.stopImmediatePropagation();
+
+      if (e.type === 'touchstart') {
+        window._mcScrubStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        window._mcScrubActive = false;
+        return;
+      }
+
+      if (e.touches && e.type === 'touchmove') {
+        if (!window._mcScrubStart) return;
+        const dx = Math.abs(e.touches[0].clientX - window._mcScrubStart.x);
+        const dy = Math.abs(e.touches[0].clientY - window._mcScrubStart.y);
+        if (!window._mcScrubActive && (dx > 5 || dy > 5)) window._mcScrubActive = dx > dy;
+        if (window._mcScrubActive) e.preventDefault();
+        else return;
+      }
+
+      const graph = document.getElementById(graphId);
+      if (!graph) return;
+      const info = document.getElementById('mc-info');
+      const barEls = [...graph.querySelectorAll('.day-hourly-bar-item-stacked[data-mc-i]')];
+      if (!barEls.length) return;
+
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const rect = graph.getBoundingClientRect();
+      const pct = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      const idx = Math.min(barEls.length - 1, Math.floor(pct * barEls.length));
+
+      barEls.forEach((b, i) => b.classList.toggle('active', i === idx));
+
+      if (info) {
+        const rain = d.rain[idx] || 0;
+        const snow = d.snow[idx] || 0;
+        const total = rain + snow;
+        let txt = d.hasBoth
+          ? '🌧 ' + fPrecip(rain) + ' · ❄️ ' + fPrecip(snow)
+          : fPrecip(total);
+        info.textContent = d.labels[idx] + ' · ' + txt;
+        info.style.opacity = '1';
+        const barRect = barEls[idx].getBoundingClientRect();
+        const barCenter = barRect.left + barRect.width / 2 - rect.left;
+        requestAnimationFrame(() => {
+          const tipW = info.offsetWidth;
+          const clamped = Math.max(tipW / 2 + 4, Math.min(rect.width - tipW / 2 - 4, barCenter));
+          info.style.left = clamped + 'px';
+        });
+      }
+    }
+
+    function mcScrubEnd(e, graphId) {
+      if (e) e.stopImmediatePropagation();
+      window._mcScrubStart = null;
+      window._mcScrubActive = false;
+      const graph = document.getElementById(graphId);
+      if (graph) graph.querySelectorAll('.day-hourly-bar-item-stacked[data-mc-i]').forEach(b => b.classList.remove('active'));
+      const info = document.getElementById('mc-info');
+      if (info) info.style.opacity = '0';
+    }
+
+    // Document-level delegation for [data-mc-id] overlays
+    (function () {
+      function _getMcOverlay(e) { return e.target.closest('[data-mc-id]'); }
+      document.addEventListener('touchstart', (e) => {
+        const el = _getMcOverlay(e);
+        if (!el) return;
+        e.stopImmediatePropagation();
+        mcScrub(e, el.getAttribute('data-mc-id'));
+      }, true);
+      document.addEventListener('touchmove', (e) => {
+        const el = _getMcOverlay(e);
+        if (!el) return;
+        e.stopImmediatePropagation();
+        mcScrub(e, el.getAttribute('data-mc-id'));
+      }, { capture: true, passive: false });
+      document.addEventListener('touchend', (e) => {
+        const el = _getMcOverlay(e);
+        if (!el) return;
+        e.stopImmediatePropagation();
+        mcScrubEnd(e, el.getAttribute('data-mc-id'));
+      }, true);
+    })();
+
     /* Generic 24-h bar scrub (reuses .pb-* CSS) */
     window._cardBarsData = {};
 
@@ -14717,85 +14903,128 @@
         minutecast: () => {
           const m15 = ST.wx.minutely_15;
           const ni2 = nowIdx();
-
-          // Determine if rain or snow dominates the current hour
           const curRain = h.rain ? (h.rain[ni2] || 0) : (h.precipitation ? (h.precipitation[ni2] || 0) : 0);
           const curSnow = h.snowfall ? ((h.snowfall[ni2] || 0) * 10) : 0;
           const isSnow = curSnow > curRain;
-          const icon = isSnow ? '❄️' : '🌧️';
-          const rainColor = 'linear-gradient(to top, color-mix(in srgb, var(--accent) 85%, transparent), color-mix(in srgb, var(--accent) 55%, transparent))';
-          const snowColor = 'linear-gradient(to top,#bfdbfe,#f0f9ff)';
-          const barColor = isSnow ? snowColor : rainColor;
+          const hasBoth = curRain > 0.05 && curSnow > 0.05;
+          const icon = hasBoth ? '🌧️❄️' : isSnow ? '❄️' : '🌧️';
+          const BAR_H = 80;
 
-          function buildMcBars(bars, labels) {
-            const mx = Math.max(...bars, 0.5);
-            return bars.map((v, i) => {
-              const height = v > 0 ? Math.max(v / mx * 80, 4) : 0;
-              return `<div class="pb-col">
-                <div class="pb-bar-area"><div class="pb" style="height:${height}px;background:${barColor}"></div></div>
-                <div class="mc-time-lbl">${labels[i]}</div>
-              </div>`;
-            }).join('');
-          }
-
-          // If minutely_15 data is available, use it (next 8 × 15-min intervals = 2 hours)
-          if (m15 && m15.time && m15.time.length) {
+          // Resolve bar arrays
+          let rainArr, snowArr, labels;
+          const use15 = m15 && m15.time && m15.time.length > 0;
+          if (use15) {
             const now = Date.now();
             let ni15 = 0;
             for (let i = 0; i < m15.time.length - 1; i++) {
               if (new Date(m15.time[i]).getTime() <= now) ni15 = i;
               else break;
             }
-            const count = Math.min(8, m15.time.length - ni15);
-            const rain15 = (m15.rain || m15.precipitation || []).slice(ni15, ni15 + count);
-            const snow15 = (m15.snowfall || []).slice(ni15, ni15 + count).map(v => (v || 0) * 10);
-            const bars = isSnow ? snow15 : rain15;
-            const labels = bars.map((_, i) => i === 0 ? 'Now' : '+' + (i * 15) + 'm');
-
-            // Smart status description
-            let desc = '';
-            if (bars[0] > 0 && bars.slice(0, 4).every(v => v > 0)) {
-              desc = 'Continuing this hour';
-            } else if (bars[0] > 0) {
-              const stopAt = bars.findIndex((v, i) => i > 0 && v === 0);
-              desc = stopAt > 0 ? 'Ending in ~' + (stopAt * 15) + ' min' : 'Continuing';
-            } else {
-              const startAt = bars.findIndex(v => v > 0);
-              desc = startAt > 0 ? 'Starting in ~' + (startAt * 15) + ' min' : 'None expected';
-            }
-
-            const nowVal = bars[0] || 0;
-            return `
-              <div class="dc-lbl">${icon} Minute Cast</div>
-              <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:2px">
-                <div class="dc-val" style="font-size:32px">${fPrecip(nowVal)}<span class="dc-unit"> now</span></div>
-                <div style="font-size:13px;color:var(--text-3);text-align:right;padding-left:8px">${desc}</div>
-              </div>
-              <div class="precip-bars" style="height:auto;padding-top:0;margin-top:8px">
-                ${buildMcBars(bars, labels)}
-              </div>
-            `;
+            const cnt = Math.min(8, m15.time.length - ni15);
+            rainArr = (m15.rain || m15.precipitation || []).slice(ni15, ni15 + cnt).map(v => v || 0);
+            snowArr = (m15.snowfall || []).slice(ni15, ni15 + cnt).map(v => (v || 0) * 10);
+            labels = rainArr.map((_, i) => i === 0 ? 'Now' : '+' + (i * 15) + 'm');
+          } else {
+            const cnt = 6;
+            rainArr = (h.rain || h.precipitation || []).slice(ni2, ni2 + cnt).map(v => v || 0);
+            snowArr = (h.snowfall || []).slice(ni2, ni2 + cnt).map(v => (v || 0) * 10);
+            labels = rainArr.map((_, i) => i === 0 ? 'Now' : '+' + i + 'h');
           }
 
-          // Fallback: hourly view when minutely_15 isn't in the payload yet
-          const rainH = (h.rain || h.precipitation || []).slice(ni2, ni2 + 6);
-          const snowH = (h.snowfall || []).slice(ni2, ni2 + 6).map(v => (v || 0) * 10);
-          const fallbackBars = isSnow ? snowH : rainH;
-          const fallbackLabels = fallbackBars.map((_, i) => i === 0 ? 'Now' : '+' + i + 'h');
-          const nowValFb = fallbackBars[0] || 0;
+          const combined = rainArr.map((r, i) => r + (snowArr[i] || 0));
+          const maxVal = Math.max(...combined, 0.5);
+
+          // Store for mcScrub interaction
+          window._mcData = { rain: rainArr, snow: snowArr, combined, labels, isSnow, hasBoth };
+
+          // Build bar items
+          const barItems = rainArr.map((rv, i) => {
+            const sv = snowArr[i] || 0;
+            const total = rv + sv;
+            const totalPx = total > 0 ? Math.max(total / maxVal * BAR_H, 4) : 0;
+            const isNow = i === 0;
+            const nowClass = isNow ? ' is-now' : '';
+            const nowAttr = isNow ? ` data-now-label="${fPrecip(total)}"` : '';
+            const itemStyle = ` style="--bar-h:${totalPx.toFixed(1)}px"`;
+
+            let barContent;
+            if (hasBoth && total > 0) {
+              const rainPx = (rv / total) * totalPx;
+              const snowPx = totalPx - rainPx;
+              barContent = '<div class="day-hourly-bar-stacked">'
+                + `<div class="mc-rain-part" style="height:${rainPx.toFixed(1)}px;border-radius:100px 100px 0 0"></div>`
+                + `<div class="mc-snow-part" style="height:${snowPx.toFixed(1)}px;border-radius:0 0 100px 100px"></div>`
+                + '</div>';
+            } else {
+              const cls = isSnow ? 'mc-snow-part' : 'mc-rain-part';
+              barContent = '<div class="day-hourly-bar-stacked">'
+                + `<div class="${cls}" style="height:${totalPx.toFixed(1)}px"></div>`
+                + '</div>';
+            }
+            return `<div class="day-hourly-bar-item-stacked${nowClass}" data-mc-i="${i}"${nowAttr}${itemStyle}>${barContent}</div>`;
+          }).join('');
+
+          // Time row
+          const timeRow = '<div class="day-hourly-time-row">'
+            + labels.map(l => `<div class="day-hourly-time-cell">${l}</div>`).join('')
+            + '</div>';
+
+          // Smart description
+          let desc = '';
+          if (combined[0] > 0 && combined.slice(0, 4).every(v => v > 0)) {
+            desc = 'Continuing this hour';
+          } else if (combined[0] > 0) {
+            const stopAt = combined.findIndex((v, ci) => ci > 0 && v === 0);
+            const mins = use15 ? stopAt * 15 : stopAt * 60;
+            const unit = use15 ? ' min' : 'h';
+            desc = stopAt > 0 ? 'Ending in ~' + mins + unit : 'Continuing';
+          } else {
+            const startAt = combined.findIndex(v => v > 0);
+            const mins = use15 ? startAt * 15 : startAt * 60;
+            const unit = use15 ? ' min' : 'h';
+            desc = startAt > 0 ? 'Starting in ~' + mins + unit : 'None expected';
+          }
+
+          // Value section header (mirrors matrix hi/lo section)
+          const nextHourRain = rainArr.slice(0, use15 ? 4 : 1).reduce((a, b) => a + b, 0);
+          const nextHourSnow = snowArr.slice(0, use15 ? 4 : 1).reduce((a, b) => a + b, 0);
+          let headerHTML;
+          if (hasBoth) {
+            headerHTML = `<div class="dc-val" style="font-size:26px">`
+              + `<span style="color:var(--accent2,var(--accent))">🌧 ${fPrecip(nextHourRain)}</span>`
+              + `<span style="color:var(--text-3);margin:0 6px">·</span>`
+              + `<span style="color:#bfdbfe">❄️ ${fPrecip(nextHourSnow)}</span>`
+              + `<span class="dc-unit"> next hour</span></div>`;
+          } else {
+            const tot = isSnow ? nextHourSnow : nextHourRain;
+            headerHTML = `<div class="dc-val" style="font-size:32px">${tot > 0 ? icon + ' ' : ''}${fPrecip(tot)}<span class="dc-unit"> next hour</span></div>`;
+          }
+
+          // Legend (only for mixed)
+          const legendHTML = hasBoth
+            ? `<div class="temp-bar-legend"><span><span class="legend-box mc-rain-legend-box"></span>Rain</span><span><span class="legend-box mc-snow-legend-box"></span>Snow</span></div>`
+            : '';
+
           return `
             <div class="dc-lbl">${icon} Minute Cast</div>
-            <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:2px">
-              <div class="dc-val" style="font-size:32px">${fPrecip(nowValFb)}<span class="dc-unit"> this hour</span></div>
-              <div style="font-size:13px;color:var(--text-3);text-align:right;padding-left:8px">Hourly view</div>
+            <div class="day-bar-value-section">
+              ${headerHTML}
+              <div class="dc-desc">${desc}</div>
             </div>
-            <div class="precip-bars" style="height:auto;padding-top:0;margin-top:8px">
-              ${buildMcBars(fallbackBars, fallbackLabels)}
+            <div class="day-hourly-bar-graph" id="mc-graph">
+              ${barItems}
+              <div class="day-hourly-bar-info" id="mc-info"></div>
+              <div class="pb-scrub-overlay" data-mc-id="mc-graph"
+                onmousemove="mcScrub(event,'mc-graph')"
+                onmouseleave="mcScrubEnd(event,'mc-graph')"></div>
             </div>
+            ${timeRow}
+            ${legendHTML}
           `;
         },
 
         moon: () => {
+          if (!ST.moonPhase) ST.moonPhase = getMoonPhase(new Date());
           const mp = ST.moonPhase;
           const nextLabel = mp.fraction < 0.03 || mp.fraction > 0.97 ? 'Full Moon in ~14 days'
             : mp.fraction > 0.47 && mp.fraction < 0.53 ? 'New Moon in ~14 days'
