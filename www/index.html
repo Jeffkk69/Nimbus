@@ -12057,7 +12057,7 @@
             h.cloudcover ? (h.cloudcover[i] ?? null) : null,
             isDay) + '</div>'
           + '<div class="hr-time">' + (isNow ? 'Now' : fHour(h.time[i])) + '</div>'
-          + (hrSunEmoji ? '<div class="hr-sun-block" style="left:' + ((hrSunMin / 60) * 100).toFixed(2) + '%"><span class="hr-sun-marker">' + hrSunEmoji.trim() + '</span><span class="hr-sun-time">' + hrSunTimeStr + '</span></div>' : '');
+          + (hrSunEmoji ? '<div class="hr-sun-block" style="left:' + (50 + (hrSunMin / 60) * 100).toFixed(2) + '%"><span class="hr-sun-marker">' + hrSunEmoji.trim() + '</span><span class="hr-sun-time">' + hrSunTimeStr + '</span></div>' : '');
         div._hrRawVal = (() => {
           switch (metric) {
             case 'temp': return h.temperature_2m[i];
