@@ -10315,9 +10315,13 @@
         const slant = lw >= 1.0 ? 2.5 : 1.5; // heavier rain slants more
         const lightBg = isLightTheme();
         for (const p of ST.parts) {
+          // Light themes: dark navy streaks at boosted opacity (original p.op was
+          // tuned for translucent light streaks on dark backgrounds — too faint when
+          // used for dark ink on a bright background, so we multiply it up).
+          const op = lightBg ? Math.min(p.op * 2.8, 0.80) : p.op;
           ctx.strokeStyle = lightBg
-            ? `rgba(40,90,160,${p.op})`          // dark blue on light bg
-            : `rgba(174,214,241,${p.op})`;       // pale blue on dark bg
+            ? `rgba(20,60,130,${op})`    // dark navy on light bg
+            : `rgba(174,214,241,${op})`; // pale blue on dark bg
           ctx.lineWidth = lw;
           ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + slant, p.y + p.len); ctx.stroke();
           p.y += p.spd;
