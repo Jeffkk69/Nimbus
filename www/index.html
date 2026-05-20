@@ -9789,6 +9789,12 @@
       },
     ];
 
+    // IDs of themes that use a light background — particles/effects need dark colours
+    const LIGHT_THEME_IDS = new Set(['azure','petal','silver','meadow','lavender','peach']);
+    function isLightTheme() {
+      return LIGHT_THEME_IDS.has(ST.cfg && ST.cfg.bgTheme);
+    }
+
     /* Apply a theme's CSS variable palette to :root */
     function applyThemeVars(id) {
       const theme = BG_THEMES.find(t => t.id === id);
@@ -10307,14 +10313,20 @@
       if (ST.partType === 'rain') {
         const lw  = ST._rainLW || 0.8;
         const slant = lw >= 1.0 ? 2.5 : 1.5; // heavier rain slants more
+        const lightBg = isLightTheme();
         for (const p of ST.parts) {
-          ctx.strokeStyle = `rgba(174,214,241,${p.op})`;
+          ctx.strokeStyle = lightBg
+            ? `rgba(40,90,160,${p.op})`          // dark blue on light bg
+            : `rgba(174,214,241,${p.op})`;       // pale blue on dark bg
           ctx.lineWidth = lw;
           ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + slant, p.y + p.len); ctx.stroke();
           p.y += p.spd;
           if (p.y > H) { p.y = -p.len; p.x = Math.random() * W; }
         }
       } else if (ST.partType === 'snow') {
+        const lightBg = isLightTheme();
+        const snowStroke = lightBg ? 'rgba(60,100,180,0.85)' : 'white';
+        const snowFill   = lightBg ? 'rgba(60,100,180,0.85)' : 'white';
         for (const p of ST.parts) {
           p.sw += 0.012; p.y += p.spd; p.x += Math.sin(p.sw) * p.drift + 0.15;
           p.rot += p.rotSpd;
@@ -10322,7 +10334,7 @@
           if (p.x > W) p.x = 0; if (p.x < 0) p.x = W;
           ctx.save();
           ctx.globalAlpha = p.op;
-          ctx.strokeStyle = 'white';
+          ctx.strokeStyle = snowStroke;
           ctx.lineWidth = Math.max(1, p.r * 0.18);
           ctx.lineCap = 'round';
           ctx.translate(p.x, p.y);
@@ -10338,19 +10350,22 @@
             ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(bAngle1) * bLen, by + Math.sin(bAngle1) * bLen); ctx.stroke();
             ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(bAngle2) * bLen, by + Math.sin(bAngle2) * bLen); ctx.stroke();
           }
-          ctx.fillStyle = 'white';
+          ctx.fillStyle = snowFill;
           ctx.beginPath(); ctx.arc(0, 0, p.r * 0.15, 0, Math.PI * 2); ctx.fill();
           ctx.restore();
         }
         ctx.globalAlpha = 1;
       } else if (ST.partType === 'stars') {
-        for (const p of ST.parts) {
-          p.tw += p.spd;
-          ctx.globalAlpha = p.op * (0.45 + 0.55 * Math.sin(p.tw));
-          ctx.fillStyle = 'white';
-          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        // Stars are white — skip on light backgrounds where they'd be invisible
+        if (!isLightTheme()) {
+          for (const p of ST.parts) {
+            p.tw += p.spd;
+            ctx.globalAlpha = p.op * (0.45 + 0.55 * Math.sin(p.tw));
+            ctx.fillStyle = 'white';
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.globalAlpha = 1;
         }
-        ctx.globalAlpha = 1;
       }
     }
 
@@ -10360,7 +10375,10 @@
       if (ltTimer) return;
       function flash() {
         const bg = document.getElementById('bg-grad');
-        bg.style.background = 'rgba(210,200,255,0.25)';
+        // Light themes: briefly darken; dark themes: briefly brighten
+        bg.style.background = isLightTheme()
+          ? 'rgba(60,60,120,0.22)'
+          : 'rgba(210,200,255,0.25)';
         setTimeout(() => { bg.style.background = ''; ltTimer = setTimeout(flash, 2500 + Math.random() * 5000); }, 90);
       }
       ltTimer = setTimeout(flash, 800);
