@@ -14,8 +14,8 @@
   <link rel="dns-prefetch" href="https://nominatim.openstreetmap.org">
   <link rel="dns-prefetch" href="https://tilecache.rainviewer.com">
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
-  <!-- Suppress WebIntoApp error overlay for non-fatal JS errors -->
-  <script>(function(){window.onerror=function(){return true};window.addEventListener('unhandledrejection',function(e){e.preventDefault()});try{console.error=function(){};console.warn=function(){};}catch(e){}})();</script>
+  <!-- Suppress non-fatal JS errors from Capacitor bridge / plugin injection -->
+  <script>(function(){window.onerror=function(){return true};window.addEventListener('unhandledrejection',function(e){e.preventDefault()});})();</script>
   <style>
     /* ============================================================
    GLOBAL FONT SIZE & WEIGHT OVERRIDES -- larger, bolder
@@ -22392,28 +22392,6 @@ self.addEventListener('fetch', e => {
       fetchHistMonth(monthStr);
     }
 
-    // Capture ALL errors globally for debugging
-    window.errorLog = [];
-    window.addEventListener('error', (e) => {
-      const msg = `[ERROR] ${e.filename}:${e.lineno}:${e.colno} - ${e.message}`;
-      window.errorLog.push(msg);
-
-      // Display error on screen for debugging background resume
-      if (window.errorLog.length <= 3) {
-        const panel = document.createElement('div');
-        panel.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;background:rgba(255,0,0,0.9);color:white;padding:12px;font-size:11px;font-family:monospace;white-space:pre-wrap;word-break:break-all;max-height:200px;overflow:auto';
-        panel.textContent = window.errorLog.join('\n');
-        document.body.appendChild(panel);
-      }
-    });
-
-    window.addEventListener('unhandledrejection', (e) => {
-      const msg = `[REJECTION] ${e.reason}`;
-      window.errorLog.push(msg);
-
-      e.preventDefault();
-    });
-
     // Safe init wrapper
     let appInitialized = false;
     function safeInit() {
@@ -22426,10 +22404,7 @@ self.addEventListener('fetch', e => {
 
       try {
         init();
-
       } catch (err) {
-
-        window.errorLog.push(`[INIT ERROR] ${err.message}`);
         appInitialized = false;
         setTimeout(safeInit, 500);
       }
