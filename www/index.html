@@ -20310,11 +20310,30 @@
       const wsUOM = grid.windSpeed?.uom || '';
       const wgUOM = grid.windGust?.uom  || wsUOM;
 
-      // Derive UTC offset from the first temperature validTime timestamp
+      // Derive UTC offset from the first temperature validTime timestamp.
+      // NWS gridpoint validTime is commonly returned as UTC (+00:00) even though
+      // the docs suggest local time -- when that happens, the offset must come
+      // from the text forecast's startTime, which IS in the gridpoint's local
+      // timezone with an explicit offset (e.g. "-04:00"). Without this fallback,
+      // utcOffSec stays 0, every hourly time string ends up in UTC instead of
+      // local, and the sunrise/sunset emojis on the precip matrix and hourly
+      // card land at the wrong hour (matching UTC, not the Sun card's display).
       let utcOffSec = 0;
+      let offMatched = false;
       const firstVT = grid.temperature?.values?.[0]?.validTime || '';
       const offM = firstVT.substring(0, firstVT.indexOf('/')).match(/([+-])(\d{2}):(\d{2})$/);
-      if (offM) utcOffSec = (offM[1] === '+' ? 1 : -1) * (parseInt(offM[2]) * 3600 + parseInt(offM[3]) * 60);
+      if (offM) {
+        utcOffSec = (offM[1] === '+' ? 1 : -1) * (parseInt(offM[2]) * 3600 + parseInt(offM[3]) * 60);
+        offMatched = utcOffSec !== 0; // +00:00 is almost always wrong for US NWS gridpoints
+      }
+      if (!offMatched) {
+        const firstPeriodStart = (fcast.periods || [])[0]?.startTime || '';
+        const periodOffM = firstPeriodStart.match(/([+-])(\d{2}):(\d{2})$/);
+        if (periodOffM) {
+          utcOffSec = (periodOffM[1] === '+' ? 1 : -1) *
+                      (parseInt(periodOffM[2]) * 3600 + parseInt(periodOffM[3]) * 60);
+        }
+      }
 
       // Build hourly arrays (up to 168 h / 7 days)
       const allKeys = Object.keys(tempM).sort().slice(0, 168);
