@@ -1046,6 +1046,138 @@
     }
 
     /* ============================================================
+   HEADER MODEL SELECTOR
+   ============================================================ */
+    #model-btn {
+      width: auto;
+      min-width: 44px;
+      height: 44px;
+      padding: 0 12px;
+      border-radius: 100px;
+      gap: 6px;
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+
+    #model-btn-lbl {
+      color: var(--text-1);
+      white-space: nowrap;
+    }
+
+    #model-btn .chev {
+      width: 12px;
+      height: 12px;
+      stroke: var(--text-3);
+      stroke-width: 2.5;
+      flex-shrink: 0;
+      transition: transform 0.2s;
+    }
+
+    #model-btn.open .chev {
+      transform: rotate(180deg);
+    }
+
+    #model-menu {
+      position: absolute;
+      top: 60px;
+      right: 0;
+      z-index: 95;
+      min-width: 240px;
+      max-width: calc(100vw - 24px);
+      background: var(--settings-bg, rgba(20, 22, 28, 0.92));
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 6px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.25);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      opacity: 0;
+      transform: translateY(-6px) scale(0.98);
+      transform-origin: top right;
+      transition: opacity 0.15s, transform 0.15s;
+    }
+
+    #model-menu.open {
+      display: flex;
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .model-menu-item {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 10px 12px;
+      border: none;
+      background: transparent;
+      color: var(--text-1);
+      border-radius: 10px;
+      cursor: pointer;
+      font-family: var(--font-ui);
+      text-align: left;
+      transition: background 0.15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .model-menu-item:hover {
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .model-menu-item:active {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .model-menu-item.on {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .model-menu-item.on .model-mi-name {
+      color: var(--accent);
+    }
+
+    .model-mi-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      gap: 8px;
+    }
+
+    .model-mi-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-1);
+    }
+
+    .model-mi-check {
+      width: 16px;
+      height: 16px;
+      stroke: var(--accent);
+      stroke-width: 3;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 0;
+      flex-shrink: 0;
+    }
+
+    .model-menu-item.on .model-mi-check {
+      opacity: 1;
+    }
+
+    .model-mi-desc {
+      font-size: 11px;
+      color: var(--text-3);
+      line-height: 1.35;
+    }
+
+    /* ============================================================
    SEARCH MODAL
    ============================================================ */
     #search-modal {
@@ -9061,6 +9193,42 @@
             points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
         </svg>
       </button>
+      <button class="ibtn" id="model-btn" onclick="toggleModelMenu(event)" title="Weather model" aria-haspopup="menu" aria-expanded="false">
+        <span id="model-btn-lbl">Auto</span>
+        <svg class="chev" viewBox="0 0 24 24" fill="none">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      <div id="model-menu" role="menu" aria-labelledby="model-btn">
+        <button class="model-menu-item" data-v="best_match" onclick="selectModel('best_match')" role="menuitem">
+          <div class="model-mi-row">
+            <span class="model-mi-name">Auto</span>
+            <svg class="model-mi-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-11"/></svg>
+          </div>
+          <span class="model-mi-desc">Best available model for your location</span>
+        </button>
+        <button class="model-menu-item" data-v="gfs_seamless" onclick="selectModel('gfs_seamless')" role="menuitem">
+          <div class="model-mi-row">
+            <span class="model-mi-name">NOAA GFS</span>
+            <svg class="model-mi-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-11"/></svg>
+          </div>
+          <span class="model-mi-desc">Global Forecast System · US source</span>
+        </button>
+        <button class="model-menu-item" data-v="ecmwf_ifs025" onclick="selectModel('ecmwf_ifs025')" role="menuitem">
+          <div class="model-mi-row">
+            <span class="model-mi-name">ECMWF</span>
+            <svg class="model-mi-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-11"/></svg>
+          </div>
+          <span class="model-mi-desc">European · high accuracy worldwide</span>
+        </button>
+        <button class="model-menu-item" data-v="nws" onclick="selectModel('nws')" role="menuitem">
+          <div class="model-mi-row">
+            <span class="model-mi-name">NWS</span>
+            <svg class="model-mi-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-11"/></svg>
+          </div>
+          <span class="model-mi-desc">US-only · official gridpoint data</span>
+        </button>
+      </div>
     </header>
 
     <!-- Hero -->
@@ -18402,6 +18570,7 @@
       });
       const _nn = document.getElementById('nws-model-note');
       if (_nn) _nn.style.display = ST.cfg.wxModel === 'nws' ? '' : 'none';
+      if (typeof syncModelBtn === 'function') syncModelBtn();
       // Toggles -- sync UI to match saved config (don't auto-reset on re-open)
       const togtbl = { showAlerts: 'tog-alerts', showCompass: 'tog-compass', notifTemp: 'tog-notif-temp' };
       for (const [k, id] of Object.entries(togtbl)) {
@@ -18752,6 +18921,7 @@
       if (k === 'wxModel') {
         const _nn = document.getElementById('nws-model-note');
         if (_nn) _nn.style.display = v === 'nws' ? '' : 'none';
+        syncModelBtn();
         loadWX(); return;
       }
       if (k === 'bgStyle')    { updateBG(); return; }
@@ -18760,6 +18930,71 @@
       renderHero();
       renderDetails();
     }
+
+    // ── Header model selector ────────────────────────────────────
+    const MODEL_LABELS = {
+      best_match:   'Auto',
+      gfs_seamless: 'GFS',
+      ecmwf_ifs025: 'ECMWF',
+      nws:          'NWS'
+    };
+
+    function syncModelBtn() {
+      const v = ST.cfg.wxModel || 'best_match';
+      const lbl = document.getElementById('model-btn-lbl');
+      if (lbl) lbl.textContent = MODEL_LABELS[v] || 'Auto';
+      document.querySelectorAll('#model-menu .model-menu-item').forEach(it => {
+        it.classList.toggle('on', it.dataset.v === v);
+      });
+    }
+
+    function toggleModelMenu(e) {
+      if (e) { e.stopPropagation(); }
+      const menu = document.getElementById('model-menu');
+      const btn  = document.getElementById('model-btn');
+      if (!menu || !btn) return;
+      const opening = !menu.classList.contains('open');
+      if (opening) {
+        syncModelBtn();
+        menu.classList.add('open');
+        btn.classList.add('open');
+        btn.setAttribute('aria-expanded', 'true');
+      } else {
+        closeModelMenu();
+      }
+    }
+
+    function closeModelMenu() {
+      const menu = document.getElementById('model-menu');
+      const btn  = document.getElementById('model-btn');
+      if (menu) menu.classList.remove('open');
+      if (btn)  { btn.classList.remove('open'); btn.setAttribute('aria-expanded','false'); }
+    }
+
+    function selectModel(v) {
+      if (ST.cfg.wxModel === v) { closeModelMenu(); return; }
+      ST.cfg.wxModel = v;
+      // Keep the settings-panel segmented control in sync
+      document.querySelectorAll('.seg-b[data-k="wxModel"]').forEach(b =>
+        b.classList.toggle('on', b.dataset.v === v));
+      const _nn = document.getElementById('nws-model-note');
+      if (_nn) _nn.style.display = v === 'nws' ? '' : 'none';
+      syncModelBtn();
+      save();
+      closeModelMenu();
+      if (typeof loadWX === 'function') loadWX();
+    }
+
+    // Close menu on outside click or Escape
+    document.addEventListener('click', (e) => {
+      const menu = document.getElementById('model-menu');
+      if (!menu || !menu.classList.contains('open')) return;
+      if (e.target.closest('#model-menu') || e.target.closest('#model-btn')) return;
+      closeModelMenu();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeModelMenu();
+    });
 
     function setTog(k, v) {
       ST.cfg[k] = v;
@@ -20537,6 +20772,7 @@
                   b.classList.toggle('on', b.dataset.v === 'best_match'));
                 const _nn = document.getElementById('nws-model-note');
                 if (_nn) _nn.style.display = 'none';
+                if (typeof syncModelBtn === 'function') syncModelBtn();
                 save();
               }
               // fall through to open-meteo below
@@ -20691,6 +20927,7 @@
     async function init() {
       loadCfg();
       initCanvas();
+      syncModelBtn();
       scheduleTemperatureNotif();
 
       const ldMsg = document.getElementById('ld-msg');
