@@ -3246,6 +3246,19 @@
       display: flex;
     }
 
+    .day-forecast-text {
+      margin: 10px 4px 4px;
+      padding: 12px 14px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 400;
+      line-height: 1.65;
+      color: var(--text-1);
+      letter-spacing: 0.01em;
+    }
+
     .day-graph-inline {
       padding: 0 4px 12px;
       border-top: 1px solid rgba(255, 255, 255, 0.07);
@@ -13570,7 +13583,9 @@
             const menuId = 'day-hr-menu-' + i;
             const btnId = 'day-hr-btn-' + i;
 
-            dayHourlyHTML = '<div class="day-hourly-strip">'
+            const _forecastSummary = dailyForecastText(d, i);
+            dayHourlyHTML = '<div class="day-forecast-text">' + _forecastSummary + '</div>'
+              + '<div class="day-hourly-strip">'
               + '</div>'
               + '<div class="day-hourly-metric-pills" id="day-metric-pills-' + i + '">'
               + '<div style="position:relative;display:inline-block;">'
