@@ -3133,6 +3133,20 @@
       color: var(--accent);
     }
 
+    .day-date {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-3);
+      white-space: nowrap;
+      margin-top: 1px;
+      letter-spacing: 0.02em;
+    }
+
+    .day-item.open .day-date {
+      color: var(--accent2, var(--accent));
+      opacity: 0.8;
+    }
+
     .day-ico {
       font-size: 22px;
       overflow: visible;
@@ -10414,6 +10428,10 @@
       return new Date(iso + 'T12:00').toLocaleDateString('en', { weekday: 'short' });
     }
 
+    function fDayDate(iso) {
+      return new Date(iso + 'T12:00').toLocaleDateString('en', { month: 'short', day: 'numeric' });
+    }
+
     /* =============================================================
        CANVAS PARTICLES
        ============================================================= */
@@ -13627,7 +13645,8 @@
           + '<div class="day-ico">' + getIconHTML(w.icon, 22, true,
             d.precipitation_sum != null ? ((d.precipitation_sum[i] || 0) / 8) : null,
             null, true) + '</div>'
-          + '<div class="day-name">' + fDay(d.time[i], i) + '</div>';
+          + '<div class="day-name">' + fDay(d.time[i], i) + '</div>'
+          + '<div class="day-date">' + fDayDate(d.time[i]) + '</div>';
 
         item.addEventListener('click', function () {
           const wasOpen = item.classList.contains('open');
