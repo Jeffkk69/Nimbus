@@ -3072,14 +3072,18 @@
     /* Forecast scroll container -- mirrors #hourly-scroll / #hourly-wrap */
     #daily-wrap {
       overflow-x: visible;
-      overflow-y: visible;
+      overflow-y: visible !important;
       scrollbar-width: none;
-      padding-bottom: 4px;
+      padding-bottom: 10px;
+      max-height: none !important;
+      height: auto !important;
     }
 
     #daily-wrap.glass {
       overflow-x: visible;
-      overflow-y: visible;
+      overflow-y: visible !important;
+      max-height: none !important;
+      height: auto !important;
     }
 
     .daily-scroll-inner {
@@ -3258,6 +3262,14 @@
 
     .day-detail-panel.open {
       display: flex;
+    }
+
+    .day-forecast-text-panel:empty {
+      display: none;
+    }
+
+    .day-forecast-panel:empty {
+      display: none;
     }
 
     .day-forecast-text {
@@ -13602,10 +13614,7 @@
             const btnId = 'day-hr-btn-' + i;
 
             const _forecastSummary = dailyForecastText(d, i);
-            dayHourlyHTML = '<div class="day-forecast-text">' + _forecastSummary + '</div>'
-              + '<div class="day-hourly-strip">'
-              + '</div>'
-              + '<div class="day-hourly-metric-pills" id="day-metric-pills-' + i + '">'
+            dayHourlyHTML = '<div class="day-hourly-metric-pills" id="day-metric-pills-' + i + '">'
               + '<div style="position:relative;display:inline-block;">'
               + '<button class="day-hr-metric-btn" id="' + btnId + '">'
               + '<span id="' + btnId + '-label">' + activeDefDay.icon + ' ' + activeDefDay.label.split(' ')[0] + '</span>'
@@ -13615,7 +13624,10 @@
               + '</div></div>'
               + '<div class="day-hourly-bar-graph-wrap" id="day-bar-wrap-' + i + '" style="position:relative;">'
               + buildDayBarGraph(activeMetric)
+              + '</div>'
+              + '<div class="day-hourly-strip">'
               + '</div>';
+            item._forecastSummaryText = _forecastSummary;
 
             // Store expanded detail HTML
             item._detailHTML = dayHourlyHTML;
@@ -13653,10 +13665,12 @@
           scrollInner.querySelectorAll('.day-item.open').forEach(function (x) { x.classList.remove('open'); });
           detailPanel.innerHTML = '';
           detailPanel.classList.remove('open');
+          forecastPanel.innerHTML = '';
           if (!wasOpen) {
             item.classList.add('open');
             detailPanel.innerHTML = item._detailHTML;
             detailPanel.classList.add('open');
+            if (item._forecastSummaryText) forecastPanel.innerHTML = '<div class="day-forecast-text">' + item._forecastSummaryText + '</div>';
 
             // Update active menu items and button label with current metric
             const currentMetric = ST.hrMetric || 'temp';
@@ -13727,16 +13741,8 @@
               setupBarGraphInteraction(bargraph, currentMetric, i);
             }
 
-            // Dynamic height adjustment based on content
-            requestAnimationFrame(() => {
-              setTimeout(() => {
-                const scrollHeight = scrollInner.scrollHeight;
-                const detailHeight = detailPanel.scrollHeight;
-                const totalHeight = scrollHeight + detailHeight + 20; // padding buffer
-                const maxHeightVh = Math.min((totalHeight / window.innerHeight) * 100, 95);
-                el.style.maxHeight = maxHeightVh + 'vh';
-              }, 0);
-            });
+            // Let the card grow to fit all content (chart, days, forecast text)
+            el.style.maxHeight = 'none';
           } else {
             el.style.maxHeight = '';
           }
@@ -13748,10 +13754,13 @@
 
         frag.appendChild(item);
       }
+      const forecastPanel = document.createElement('div');
+      forecastPanel.className = 'day-forecast-panel';
       el.innerHTML = '';
       scrollInner.appendChild(frag);
-      el.appendChild(scrollInner);
       el.appendChild(detailPanel);
+      el.appendChild(scrollInner);
+      el.appendChild(forecastPanel);
 
       // === Daily bars: grow from bottom to top as they scroll into view ===
       // Each .day-range-bar is absolutely positioned with a fixed `bottom`
@@ -13929,6 +13938,8 @@
         firstItem.classList.add('open');
         detailPanel.innerHTML = firstItem._detailHTML;
         detailPanel.classList.add('open');
+        if (firstItem._forecastSummaryText) forecastPanel.innerHTML = '<div class="day-forecast-text">' + firstItem._forecastSummaryText + '</div>';
+
         const currentMetric = ST.hrMetric || 'temp';
         const currentDef = PILL_DEFS.find(function (p) { return p.id === currentMetric; }) || PILL_DEFS[0];
         detailPanel.querySelectorAll('.day-hr-metric-menu-item').forEach(function (it) {
@@ -13951,14 +13962,8 @@
             setupBarGraphInteraction(bargraph0, currentMetric, 0);
           }
         }
-        // Adjust container height to fit expanded panel
-        requestAnimationFrame(function () {
-          setTimeout(function () {
-            var totalHeight = scrollInner.scrollHeight + detailPanel.scrollHeight + 20;
-            var maxVh = Math.min((totalHeight / window.innerHeight) * 100, 95);
-            el.style.maxHeight = maxVh + 'vh';
-          }, 0);
-        });
+        // Let the card grow to fit all content
+        el.style.maxHeight = 'none';
       });
     }
 
