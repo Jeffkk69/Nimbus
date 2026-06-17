@@ -3971,6 +3971,121 @@
     }
 
     /* ============================================================
+   DAY CHARTS CARD (standalone bar chart card with day picker)
+   ============================================================ */
+    #day-charts-card {
+      background: var(--card-shine), var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--r);
+      backdrop-filter: blur(var(--card-blur));
+      -webkit-backdrop-filter: blur(var(--card-blur));
+      box-shadow: var(--s-card);
+      padding: 14px 16px 16px;
+      margin-bottom: 4px;
+      overflow: visible;
+    }
+
+    #day-charts-card .dcc-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    #day-charts-card .dcc-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--text-3);
+    }
+
+    /* Day picker pill strip */
+    #dcc-day-picker {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 2px 0 10px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    #dcc-day-picker::-webkit-scrollbar { display: none; }
+
+    .dcc-day-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 6px 10px;
+      border-radius: 100px;
+      border: 1px solid rgba(255,255,255,0.10);
+      background: rgba(255,255,255,0.05);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.18s, border-color 0.18s, transform 0.15s;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .dcc-day-pill:hover {
+      background: rgba(255,255,255,0.10);
+    }
+
+    .dcc-day-pill.active {
+      background: color-mix(in srgb, var(--accent) 22%, transparent);
+      border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent) inset;
+    }
+
+    .dcc-pill-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-2);
+      line-height: 1;
+    }
+
+    .dcc-day-pill.active .dcc-pill-name {
+      color: var(--accent2, var(--accent));
+    }
+
+    .dcc-pill-date {
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--text-3);
+      line-height: 1;
+    }
+
+    .dcc-day-pill.active .dcc-pill-date {
+      color: color-mix(in srgb, var(--accent) 80%, transparent);
+    }
+
+    /* Metric selector row */
+    #dcc-metric-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    /* Bar graph host */
+    #dcc-bar-host {
+      position: relative;
+      min-height: 140px;
+      overflow: visible;
+    }
+
+    #dcc-bar-host .day-hourly-bar-graph-wrap {
+      margin: 0;
+      border: none;
+      background: none;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      box-shadow: none;
+      padding: 8px 0 8px;
+    }
+
+    /* ============================================================
    DETAIL CARDS
    ============================================================ */
     #detail-grid {
@@ -9618,7 +9733,7 @@
         homeLocation: null, cardHue: 0, cardColor: '', owmApiKey: '',
         notifTemp: false,
         mapLayers: { basemapLight: false, wind: true, cloud: false, hurricane: false, precipitation_new: false, rain_new: false, temp_new: false, wind_new: false, pressure_new: false, nws_alerts: false, nws_warnings: false },
-        cards: ['hourly', 'forecast', 'minutecast', 'wind', 'humidity', 'uv', 'aqi', 'pressure', 'visibility', 'dewpoint', 'sunrise', 'moon', 'cloudcover', 'feels', 'radar', 'marine'],
+        cards: ['hourly', 'forecast', 'day-charts', 'minutecast', 'wind', 'humidity', 'uv', 'aqi', 'pressure', 'visibility', 'dewpoint', 'sunrise', 'moon', 'cloudcover', 'feels', 'radar', 'marine'],
         hiddenCards: [],
         pills: ['temp', 'wind', 'humidity', 'visibility', 'dewpoint', 'pressure', 'cloud', 'uv'],
         hiddenPills: [],
@@ -9631,6 +9746,7 @@
     const CARD_DEFS = [
       { id: 'hourly', icon: '⏱', label: 'Hourly' },
       { id: 'forecast', icon: '📅', label: 'Daily' },
+      { id: 'day-charts', icon: '📊', label: 'Day Charts' },
       { id: 'minutecast', icon: '🌧', label: 'Minute Cast' },
       { id: 'sunrise', icon: '🌅', label: 'Sun' },
       { id: 'moon', icon: '🌙', label: 'Moon Phase' },
@@ -15434,11 +15550,25 @@
         container.appendChild(card);
       }
 
+      // Helper: insert the standalone Day Charts card
+      function insertDayCharts() {
+        const chartsCard = document.createElement('div');
+        chartsCard.id = 'day-charts-card';
+        chartsCard.innerHTML =
+          '<div class="dcc-header">'
+          + '<span class="dcc-title">\uD83D\uDCCA Day Charts</span>'
+          + '</div>'
+          + '<div id="dcc-day-picker"></div>'
+          + '<div id="dcc-metric-row"></div>'
+          + '<div id="dcc-bar-host"></div>';
+        container.appendChild(chartsCard);
+      }
+
       // Walk ST.cfg.cards in order.
       // hourly / forecast / radar are section cards -- inserted as full-width blocks.
       // All other enabled cards batch together and flush into a Conditions grid
       // whenever a section card interrupts or the list ends.
-      const SECTION_IDS = new Set(['hourly', 'forecast', 'radar']);
+      const SECTION_IDS = new Set(['hourly', 'forecast', 'day-charts', 'radar']);
       const hidden = new Set(ST.cfg.hiddenCards || []);
       let batch = [];
 
@@ -15450,6 +15580,9 @@
         } else if (id === 'forecast') {
           flushGrid(batch); batch = [];
           insertForecast();
+        } else if (id === 'day-charts') {
+          flushGrid(batch); batch = [];
+          insertDayCharts();
         } else if (id === 'radar') {
           flushGrid(batch); batch = [];
           if (ST.cfg.showRadar) {
@@ -15487,7 +15620,141 @@
       // Populate section containers now that they exist in the DOM
       renderHourly();
       renderDaily();
+      const _dccHidden = new Set(ST.cfg.hiddenCards || []);
+      if (!_dccHidden.has('day-charts') && ST.cfg.cards.includes('day-charts')) {
+        renderDayChartsCard();
+      }
       setupScrubListeners();
+    }
+
+    // ----------------------------------------------------------------
+    // DAY CHARTS CARD: standalone bar-chart card with day picker
+    // ----------------------------------------------------------------
+    function renderDayChartsCard() {
+      const picker  = document.getElementById('dcc-day-picker');
+      const metRow  = document.getElementById('dcc-metric-row');
+      const barHost = document.getElementById('dcc-bar-host');
+      if (!picker || !metRow || !barHost) return;
+      if (!ST.wx || !ST.wx.daily) return;
+
+      const d = ST.wx.daily;
+      const n = Math.min(ST.cfg.fcDays || 10, d.time.length);
+
+      // Track selected state on the card element
+      const card = document.getElementById('day-charts-card');
+      if (!card) return;
+      card._dccDay = card._dccDay || 0;
+
+      // ---- build day picker pills ----
+      function buildPicker() {
+        picker.innerHTML = '';
+        for (let i = 0; i < n; i++) {
+          const pill = document.createElement('div');
+          pill.className = 'dcc-day-pill' + (i === card._dccDay ? ' active' : '');
+          pill.dataset.dayIdx = i;
+
+          const nameStr = fDay(d.time[i], i);
+          const dateStr = fDayDate(d.time[i]);
+
+          pill.innerHTML =
+            '<span class="dcc-pill-name">' + nameStr + '</span>'
+            + '<span class="dcc-pill-date">' + dateStr + '</span>';
+
+          pill.addEventListener('click', function () {
+            card._dccDay = i;
+            picker.querySelectorAll('.dcc-day-pill').forEach(function (p) {
+              p.classList.toggle('active', parseInt(p.dataset.dayIdx) === i);
+            });
+            buildChart();
+          });
+          picker.appendChild(pill);
+        }
+      }
+
+      // ---- build metric pill row + chart ----
+      function buildChart() {
+        const idx = card._dccDay || 0;
+        const barBuilder = window['_dayBarGraphBuilder_' + idx];
+        if (!barBuilder) {
+          barHost.innerHTML = '<div style="padding:20px;text-align:center;color:var(--text-3);font-size:13px">No hourly data for this day.</div>';
+          metRow.innerHTML = '';
+          return;
+        }
+
+        // Build metric selector button (reuse day-hr-metric-btn style)
+        const activeMetric = ST.hrMetric || 'temp';
+        const activeDef = PILL_DEFS.find(function (p) { return p.id === activeMetric; }) || PILL_DEFS[0];
+
+        // Build pill list
+        const _basePills = ST.cfg.pills || ['temp', 'wind', 'humidity', 'visibility', 'dewpoint', 'pressure', 'cloud', 'uv'];
+        const _pillsWithRain = _basePills.includes('rain') ? _basePills : [..._basePills, 'rain'];
+        const dayPillList = _pillsWithRain
+          .filter(function (id) { return !ST.cfg.hiddenPills.includes(id); })
+          .filter(function (id) { return id !== 'snow' && id !== 'heat_index'; });
+
+        const menuItems = dayPillList.map(function (id) {
+          const def = PILL_DEFS.find(function (p) { return p.id === id; });
+          if (!def) return '';
+          return '<div class="day-hr-metric-menu-item' + (id === activeMetric ? ' active' : '') + '" data-metric="' + id + '" data-day-idx="' + idx + '"><span class="mi-icon">' + def.icon + '</span>' + def.label.split(' ')[0] + '</div>';
+        }).join('');
+
+        metRow.innerHTML =
+          '<div style="position:relative;display:inline-block;">'
+          + '<button class="day-hr-metric-btn" id="dcc-metric-btn">'
+          + '<span id="dcc-metric-btn-label">' + activeDef.icon + ' ' + activeDef.label.split(' ')[0] + '</span>'
+          + '<svg viewBox="0 0 24 24" style="width:10px;height:10px;fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0"><polyline points="6 9 12 15 18 9"/></svg>'
+          + '</button>'
+          + '<div class="day-hr-metric-menu" id="dcc-metric-menu">' + menuItems + '</div>'
+          + '</div>';
+
+        // Wire metric button
+        const btn  = document.getElementById('dcc-metric-btn');
+        const menu = document.getElementById('dcc-metric-menu');
+        if (btn && menu) {
+          btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            const isOpen = menu.classList.contains('open');
+            closeAllMetricMenus();
+            if (!isOpen) { menu.classList.add('open'); btn.classList.add('open'); }
+          });
+          menu.addEventListener('click', function (e) {
+            const it = e.target.closest('.day-hr-metric-menu-item');
+            if (!it) return;
+            const newMetric = it.dataset.metric;
+            ST.hrMetric = newMetric;
+            closeAllMetricMenus();
+            // sync label
+            const def2 = PILL_DEFS.find(function (p) { return p.id === newMetric; }) || PILL_DEFS[0];
+            document.querySelectorAll('#dcc-metric-btn-label').forEach(function (lbl) {
+              lbl.textContent = def2.icon + ' ' + def2.label.split(' ')[0];
+            });
+            buildChart();
+          });
+        }
+
+        // Render bar graph
+        barHost.innerHTML = '<div class="day-hourly-bar-graph-wrap" id="dcc-bar-wrap" style="position:relative;">'
+          + barBuilder(activeMetric)
+          + '</div>';
+
+        // Wire bar graph interactions
+        const wrap = document.getElementById('dcc-bar-wrap');
+        if (wrap && typeof setupBarGraphInteraction === 'function') {
+          setupBarGraphInteraction(wrap, activeMetric, idx);
+        }
+        if (wrap && typeof wireDayMetricBtn === 'function') {
+          wireDayMetricBtn(wrap);
+        }
+      }
+
+      buildPicker();
+      buildChart();
+
+      // Scroll today pill into view
+      requestAnimationFrame(function () {
+        const activePill = picker.querySelector('.dcc-day-pill.active');
+        if (activePill) activePill.scrollIntoView({ inline: 'start', block: 'nearest' });
+      });
     }
 
     function alertTriSVG(symbol) {
@@ -18948,6 +19215,10 @@
       save();
       renderHourly();
       renderDaily();
+      const _dccHidden2 = new Set(ST.cfg.hiddenCards || []);
+      if (!_dccHidden2.has('day-charts') && ST.cfg.cards.includes('day-charts')) {
+        renderDayChartsCard();
+      }
     }
 
     function setSeg(btn) {
