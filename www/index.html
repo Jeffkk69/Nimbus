@@ -13730,18 +13730,7 @@
             const btnId = 'day-hr-btn-' + i;
 
             const _forecastSummary = dailyForecastText(d, i);
-            dayHourlyHTML = '<div class="day-hourly-metric-pills" id="day-metric-pills-' + i + '">'
-              + '<div style="position:relative;display:inline-block;">'
-              + '<button class="day-hr-metric-btn" id="' + btnId + '">'
-              + '<span id="' + btnId + '-label">' + activeDefDay.icon + ' ' + activeDefDay.label.split(' ')[0] + '</span>'
-              + '<svg viewBox="0 0 24 24" style="width:10px;height:10px;fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;transition:transform 0.2s;flex-shrink:0"><polyline points="6 9 12 15 18 9"/></svg>'
-              + '</button>'
-              + '<div class="day-hr-metric-menu" id="' + menuId + '">' + dayMenuItemsHTML + '</div>'
-              + '</div></div>'
-              + '<div class="day-hourly-bar-graph-wrap" id="day-bar-wrap-' + i + '" style="position:relative;">'
-              + buildDayBarGraph(activeMetric)
-              + '</div>'
-              + '<div class="day-hourly-strip">'
+            dayHourlyHTML = '<div class="day-hourly-strip">'
               + '</div>';
             item._forecastSummaryText = _forecastSummary;
 
@@ -13791,27 +13780,15 @@
             // Update active menu items and button label with current metric
             const currentMetric = ST.hrMetric || 'temp';
             const currentDefDay = PILL_DEFS.find(p => p.id === currentMetric) || PILL_DEFS[0];
-            detailPanel.querySelectorAll('.day-hr-metric-menu-item').forEach(item2 => {
-              item2.classList.toggle('active', item2.dataset.metric === currentMetric);
-            });
-            detailPanel.querySelectorAll('.day-hr-metric-btn span:first-child').forEach(lbl => {
-              lbl.textContent = currentDefDay.icon + ' ' + currentDefDay.label.split(' ')[0];
-            });
+
             wireDayMetricBtn(detailPanel);
 
-            // Rebuild hourly strip and bar graph with the currently selected metric
+            // Rebuild hourly strip with the currently selected metric
             const builder = window['_dayHrBuilder_' + i];
-            const barBuilder = window['_dayBarGraphBuilder_' + i];
             if (builder) {
               const hourlyInner = detailPanel.querySelector('.day-hourly-inner');
               if (hourlyInner) {
                 hourlyInner.innerHTML = builder(currentMetric);
-              }
-            }
-            if (barBuilder) {
-              const bargraph = detailPanel.querySelector('.day-hourly-bar-graph-wrap');
-              if (bargraph) {
-                bargraph.innerHTML = barBuilder(currentMetric);
               }
             }
 
@@ -13851,13 +13828,7 @@
               }
             });
 
-            // Setup bar graph interaction with the currently active metric
-            const bargraph = detailPanel.querySelector('.day-hourly-bar-graph-wrap');
-            if (bargraph) {
-              setupBarGraphInteraction(bargraph, currentMetric, i);
-            }
-
-            // Let the card grow to fit all content (chart, days, forecast text)
+            // Let the card grow to fit all content
             el.style.maxHeight = 'none';
           } else {
             el.style.maxHeight = '';
@@ -14030,19 +14001,6 @@
         const strip = detailPanel.querySelector('.day-hourly-inner');
         if (strip) strip.innerHTML = builder(metric);
 
-        // Rebuild bar graph
-        const bargraph = detailPanel.querySelector('.day-hourly-bar-graph-wrap');
-        if (bargraph) {
-          const pillsEl = bargraph.querySelector('.day-hourly-metric-pills');
-          const pillsHTML = pillsEl ? pillsEl.outerHTML : '';
-          bargraph.innerHTML = window['_dayBarGraphBuilder_' + dayIdx](metric) + pillsHTML;
-          // Show/hide the dropdown pill -- hidden when rain has its own Rain/Snow buttons
-          const newPills = bargraph.querySelector('.day-hourly-metric-pills');
-          if (newPills) newPills.style.display = metric === 'rain' ? 'none' : '';
-          wireDayMetricBtn(bargraph);
-          setupBarGraphInteraction(bargraph, metric, dayIdx);
-        }
-
         // Just update the shared metric state without touching the hourly card UI
         ST.hrMetric = metric;
       });
@@ -14057,26 +14015,11 @@
         if (firstItem._forecastSummaryText) forecastPanel.innerHTML = '<div class="day-forecast-text">' + firstItem._forecastSummaryText + '</div>';
 
         const currentMetric = ST.hrMetric || 'temp';
-        const currentDef = PILL_DEFS.find(function (p) { return p.id === currentMetric; }) || PILL_DEFS[0];
-        detailPanel.querySelectorAll('.day-hr-metric-menu-item').forEach(function (it) {
-          it.classList.toggle('active', it.dataset.metric === currentMetric);
-        });
-        detailPanel.querySelectorAll('.day-hr-metric-btn span:first-child').forEach(function (lbl) {
-          lbl.textContent = currentDef.icon + ' ' + currentDef.label.split(' ')[0];
-        });
         wireDayMetricBtn(detailPanel);
         var builder0 = window['_dayHrBuilder_0'];
-        var barBuilder0 = window['_dayBarGraphBuilder_0'];
         if (builder0) {
           var hourlyInner = detailPanel.querySelector('.day-hourly-inner');
           if (hourlyInner) hourlyInner.innerHTML = builder0(currentMetric);
-        }
-        if (barBuilder0) {
-          var bargraph0 = detailPanel.querySelector('.day-hourly-bar-graph-wrap');
-          if (bargraph0) {
-            bargraph0.innerHTML = barBuilder0(currentMetric);
-            setupBarGraphInteraction(bargraph0, currentMetric, 0);
-          }
         }
         // Let the card grow to fit all content
         el.style.maxHeight = 'none';
@@ -14087,18 +14030,7 @@
       if (!metric) return;
       ST.hrMetric = metric;
 
-      // Update active state on all metric menu items
-      document.querySelectorAll('.day-hr-metric-menu-item').forEach(function (it) {
-        it.classList.toggle('active', it.dataset.metric === metric);
-      });
-
-      // Update button label text
-      const def = PILL_DEFS.find(function (p) { return p.id === metric; }) || PILL_DEFS[0];
-      document.querySelectorAll('.day-hr-metric-btn span').forEach(function (lbl) {
-        lbl.textContent = def.icon + ' ' + def.label.split(' ')[0];
-      });
-
-      // Find the active detail panel and rebuild its hourly strip + bar graph
+      // Find the active detail panel and rebuild its hourly strip
       const detailPanel = document.querySelector('.day-detail-panel');
       if (!detailPanel) return;
 
@@ -14106,20 +14038,6 @@
       if (builder) {
         const strip = detailPanel.querySelector('.day-hourly-inner');
         if (strip) strip.innerHTML = builder(metric);
-      }
-
-      const barBuilder = window['_dayBarGraphBuilder_' + dayIdx];
-      if (barBuilder) {
-        const bargraph = detailPanel.querySelector('.day-hourly-bar-graph-wrap');
-        if (bargraph) {
-          const pillsEl = bargraph.querySelector('.day-hourly-metric-pills');
-          const pillsHTML = pillsEl ? pillsEl.outerHTML : '';
-          bargraph.innerHTML = barBuilder(metric) + pillsHTML;
-          const newPills = bargraph.querySelector('.day-hourly-metric-pills');
-          if (newPills) newPills.style.display = metric === 'rain' ? 'none' : '';
-          wireDayMetricBtn(bargraph);
-          setupBarGraphInteraction(bargraph, metric, dayIdx);
-        }
       }
     }
 
@@ -15620,10 +15538,7 @@
       // Populate section containers now that they exist in the DOM
       renderHourly();
       renderDaily();
-      const _dccHidden = new Set(ST.cfg.hiddenCards || []);
-      if (!_dccHidden.has('day-charts') && ST.cfg.cards.includes('day-charts')) {
-        renderDayChartsCard();
-      }
+      renderDayChartsCard();
       setupScrubListeners();
     }
 
@@ -19215,10 +19130,7 @@
       save();
       renderHourly();
       renderDaily();
-      const _dccHidden2 = new Set(ST.cfg.hiddenCards || []);
-      if (!_dccHidden2.has('day-charts') && ST.cfg.cards.includes('day-charts')) {
-        renderDayChartsCard();
-      }
+      renderDayChartsCard();
     }
 
     function setSeg(btn) {
@@ -19390,7 +19302,7 @@
           ST.cfg.cards = (ST.cfg.cards || []).filter(id => id !== 'conditions');
           if (!ST.cfg.hiddenCards) ST.cfg.hiddenCards = [];
           if (!ST.cfg.mapLayers) ST.cfg.mapLayers = { basemapLight: false, wind: true, cloud: false, hurricane: false, precipitation_new: false, rain_new: false, temp_new: false, wind_new: false, pressure_new: false, nws_alerts: false, nws_warnings: false };
-          const defaultCards = ['hourly', 'forecast', 'minutecast', 'wind', 'humidity', 'uv', 'aqi', 'pressure', 'visibility', 'dewpoint', 'sunrise', 'moon', 'cloudcover', 'feels', 'radar', 'marine'];
+          const defaultCards = ['hourly', 'forecast', 'day-charts', 'minutecast', 'wind', 'humidity', 'uv', 'aqi', 'pressure', 'visibility', 'dewpoint', 'sunrise', 'moon', 'cloudcover', 'feels', 'radar', 'marine'];
           for (const id of defaultCards) {
             if (!ST.cfg.cards.includes(id)) ST.cfg.cards.push(id);
           }
