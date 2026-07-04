@@ -5407,10 +5407,17 @@
       border-radius: 10px;
       padding: 8px 12px;
       display: flex;
-      align-items: center;
-      gap: 10px;
+      flex-direction: column;
+      gap: 8px;
       cursor: pointer;
       pointer-events: all;
+    }
+
+    .hstorm-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
     }
 
     .hstorm-cat {
@@ -5439,6 +5446,15 @@
       letter-spacing: 0.02em;
     }
 
+    .hstorm-catname {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: rgba(255, 255, 255, 0.5);
+      margin-top: 1px;
+    }
+
     .hstorm-meta {
       font-size: 13px;
       color: rgba(255, 255, 255, 0.58);
@@ -5451,6 +5467,107 @@
       margin-left: auto;
       padding-left: 8px;
       flex-shrink: 0;
+      text-align: right;
+    }
+
+    .hstorm-wind-sub {
+      font-size: 10px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.45);
+      margin-top: 1px;
+    }
+
+    .hstorm-chevron {
+      flex-shrink: 0;
+      color: rgba(255, 255, 255, 0.4);
+      transition: transform 0.2s ease;
+      font-size: 11px;
+    }
+
+    .hstorm.expanded .hstorm-chevron {
+      transform: rotate(180deg);
+    }
+
+    .hstorm-detail {
+      display: none;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px 6px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .hstorm.expanded .hstorm-detail {
+      display: grid;
+    }
+
+    .hstorm-stat {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .hstorm-stat span {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: rgba(255, 255, 255, 0.4);
+    }
+
+    .hstorm-stat b {
+      font-size: 13px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.9);
+    }
+
+    .hstorm-adv-link {
+      grid-column: 1 / -1;
+      font-size: 12px;
+      font-weight: 600;
+      color: #60a5fa;
+      text-decoration: none;
+      margin-top: 2px;
+      pointer-events: all;
+    }
+
+    .hstorm-legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 6px 10px;
+      pointer-events: none;
+    }
+
+    .hstorm-legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.6);
+    }
+
+    .hstorm-legend-swatch-line {
+      width: 16px;
+      height: 0;
+      border-top: 2.5px solid rgba(255, 255, 255, 0.75);
+    }
+
+    .hstorm-legend-swatch-line.dashed {
+      border-top-style: dashed;
+    }
+
+    .hstorm-legend-swatch-cone {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.5);
     }
 
     /* Fullscreen radar */
@@ -18512,16 +18629,49 @@
       if (w < 157) return 'C4';
       return 'C5';
     }
+    function stormCatName(cls, kt) {
+      const w = parseInt(kt) || 0;
+      if (cls === 'TD' || w < 39) return 'Tropical Depression';
+      if (w < 74) return 'Tropical Storm';
+      if (w < 96) return 'Category 1 Hurricane';
+      if (w < 111) return 'Category 2 Hurricane';
+      if (w < 130) return 'Major Hurricane · Cat 3';
+      if (w < 157) return 'Major Hurricane · Cat 4';
+      return 'Major Hurricane · Cat 5';
+    }
     function dirLabel(deg) {
       if (deg == null) return '';
       const d = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
       return d[Math.round(+deg / 22.5) % 16];
+    }
+    function ktToMph(kt) {
+      const v = parseFloat(kt);
+      return Number.isFinite(v) ? Math.round(v * 1.15078) : null;
+    }
+    function estGustMph(kt) {
+      const mph = ktToMph(kt);
+      return mph == null ? null : Math.round(mph * 1.2);
+    }
+    function relTimeFromISO(iso) {
+      if (!iso) return '';
+      const t = new Date(iso).getTime();
+      if (!Number.isFinite(t)) return '';
+      const mins = Math.max(0, Math.round((Date.now() - t) / 60000));
+      if (mins < 1) return 'just now';
+      if (mins < 60) return `${mins}m ago`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return `${hrs}h ago`;
+      return `${Math.floor(hrs / 24)}d ago`;
     }
     function clearHurricaneLayer() {
       ST.hurr.markers.forEach(m => ST.map.removeLayer(m));
       ST.hurr.tracks.forEach(l => ST.map.removeLayer(l));
       ST.hurr.markers = [];
       ST.hurr.tracks = [];
+    }
+    /* Console-only diagnostic logging for the hurricane layer. */
+    function hlog(msg) {
+      console.warn('[hurricane]', msg);
     }
     async function toggleHurricane() {
       if (!ST.map) return;
@@ -18536,13 +18686,13 @@
         return;
       }
       panel.classList.add('on');
-      panel.innerHTML = '<div class="hstorm"><div class="hstorm-info"><div class="hstorm-name" style="color:rgba(255,255,255,0.5)">Loading storm data…</div></div></div>';
+      panel.innerHTML = '<div class="hstorm"><div class="hstorm-top"><div class="hstorm-info"><div class="hstorm-name" style="color:rgba(255,255,255,0.5)">Loading storm data…</div></div></div></div>';
       // Disable click-through on panel so tapping info cards doesn't trigger fullscreen
       L.DomEvent.disableClickPropagation(panel);
       const storms = await fetchHurricanes();
       panel.innerHTML = '';
       if (!storms.length) {
-        panel.innerHTML = '<div class="hstorm"><div class="hstorm-info"><div class="hstorm-name">No Active Tropical Storms</div><div class="hstorm-meta">The basin is currently quiet</div></div></div>';
+        panel.innerHTML = '<div class="hstorm"><div class="hstorm-top"><div class="hstorm-info"><div class="hstorm-name">No Active Tropical Storms</div><div class="hstorm-meta">The basin is currently quiet</div></div></div></div>';
         return;
       }
       for (const s of storms) {
@@ -18550,30 +18700,68 @@
         if (lat == null || lon == null) continue;
         const color = stormColor(s.classification, s.intensity);
         const cat = stormCat(s.classification, s.intensity);
+        const catName = stormCatName(s.classification, s.intensity);
+        const windMph = ktToMph(s.intensity);
+        const gustMph = estGustMph(s.intensity);
+        const updated = relTimeFromISO(s.lastUpdate);
+        const advUrl = s.publicAdvisory && s.publicAdvisory.url ? s.publicAdvisory.url : null;
         // Rotating storm marker
         const icon = L.divIcon({
           html: `<div style="width:38px;height:38px;border-radius:50%;background:${color};display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#000;border:2.5px solid white;box-shadow:0 0 16px ${color},0 0 30px ${color}44;animation:spin 4s linear infinite">${cat}</div>`,
           className: '', iconSize: [38, 38], iconAnchor: [19, 19]
         });
         const mk = L.marker([lat, lon], { icon }).addTo(ST.map);
-        mk.bindPopup(`<b>${s.name}</b><br>${s.classification} · ${s.intensity} kt · ${s.pressure} hPa<br>Moving ${dirLabel(s.movementDir)} at ${s.movementSpeed} mph`);
+        mk.bindPopup(`<b>${catName}: ${s.name}</b><br>${s.intensity} kt (${windMph ?? '--'} mph) · ${s.pressure} hPa<br>Moving ${dirLabel(s.movementDir)} at ${s.movementSpeed} mph<br>${lat.toFixed(1)}°, ${lon.toFixed(1)}°`);
         ST.hurr.markers.push(mk);
-        // Try forecast track
-        fetchHurricaneTrack(s.id, color);
-        // Info card
+        // Real forecast track / cone / past track from NHC's GIS service, falling back
+        // to the older storm_graphics endpoint if that lookup comes up empty.
+        fetchHurricaneTrackV2(s, color).then(ok => {
+          if (ok) return;
+          hlog(`GIS track drew nothing for ${s.name} -- trying legacy fallback…`);
+          fetchHurricaneTrack(s.id, color);
+        });
+        // Info card (tap to expand for more detail, tap the header row to fly to the storm)
         const card = document.createElement('div');
         card.className = 'hstorm';
         card.innerHTML = `
-      <div class="hstorm-cat" style="background:${color};color:#000">${cat}</div>
-      <div class="hstorm-info">
-        <div class="hstorm-name">${s.name}</div>
-        <div class="hstorm-meta">Moving ${dirLabel(s.movementDir)} · ${s.movementSpeed} mph · ${s.pressure} hPa</div>
+      <div class="hstorm-top">
+        <div class="hstorm-cat" style="background:${color};color:#000">${cat}</div>
+        <div class="hstorm-info">
+          <div class="hstorm-name">${s.name}</div>
+          <div class="hstorm-catname">${catName}</div>
+          <div class="hstorm-meta">Moving ${dirLabel(s.movementDir)} · ${s.movementSpeed} mph · ${s.pressure} hPa</div>
+        </div>
+        <div>
+          <div class="hstorm-wind" style="color:${color}">${s.intensity} kt</div>
+          <div class="hstorm-wind-sub">${windMph != null ? windMph + ' mph' : ''}</div>
+        </div>
+        <div class="hstorm-chevron">▾</div>
       </div>
-      <div class="hstorm-wind" style="color:${color}">${s.intensity} kt</div>
+      <div class="hstorm-detail">
+        <div class="hstorm-stat"><span>Gusts (est.)</span><b>${gustMph != null ? gustMph + ' mph' : '--'}</b></div>
+        <div class="hstorm-stat"><span>Location</span><b>${lat.toFixed(1)}°, ${lon.toFixed(1)}°</b></div>
+        <div class="hstorm-stat"><span>Pressure</span><b>${s.pressure ?? '--'} hPa</b></div>
+        <div class="hstorm-stat"><span>Movement</span><b>${dirLabel(s.movementDir) || '--'} @ ${s.movementSpeed ?? '--'} mph</b></div>
+        <div class="hstorm-stat"><span>Category</span><b>${catName}</b></div>
+        <div class="hstorm-stat"><span>Updated</span><b>${updated || '--'}</b></div>
+        ${advUrl ? `<a class="hstorm-adv-link" href="${advUrl}" target="_blank" rel="noopener">Full NHC Advisory →</a>` : ''}
+      </div>
     `;
-        card.onclick = () => { ST.map.setView([lat, lon], 6); };
+        card.querySelector('.hstorm-top').onclick = (ev) => {
+          card.classList.toggle('expanded');
+          ST.map.setView([lat, lon], 6);
+        };
         panel.appendChild(card);
       }
+      // Track legend (shown once, beneath the storm cards)
+      const legend = document.createElement('div');
+      legend.className = 'hstorm-legend';
+      legend.innerHTML = `
+      <div class="hstorm-legend-item"><span class="hstorm-legend-swatch-line"></span>Past track</div>
+      <div class="hstorm-legend-item"><span class="hstorm-legend-swatch-line dashed"></span>Forecast track</div>
+      <div class="hstorm-legend-item"><span class="hstorm-legend-swatch-cone"></span>Cone of uncertainty</div>
+    `;
+      panel.appendChild(legend);
       saveMapLayers();
     }
     async function fetchHurricanes() {
@@ -18600,12 +18788,185 @@
       }
       return [];
     }
+    /* Fetches JSON from the NHC ArcGIS service. Tries a direct fetch first (works
+       in a normal browser), then falls through to CORS proxies -- the in-app
+       WebView's origin gets rejected by idpgis.ncep.noaa.gov the same way it does
+       for nhc.noaa.gov, which is why fetchHurricanes() below needs the same trick. */
+    async function fetchGisJson(url) {
+      const shortUrl = url
+        .replace('https://idpgis.ncep.noaa.gov/arcgis/rest/services/NWS_Forecasts_Guidance_Warnings/', 'idpgis:…/')
+        .replace('https://mapservices.weather.noaa.gov/tropical/rest/services/tropical/', 'mapsvc:…/');
+      try {
+        const r = await fetchWithTimeout(url, {}, 7000);
+        if (r.ok) { hlog(`OK direct: ${shortUrl}`); return await safeJson(r); }
+        hlog(`HTTP ${r.status} direct: ${shortUrl}`);
+      } catch (e) { hlog(`direct fetch failed (${e.message}): ${shortUrl}`); }
+      const proxies = [
+        { name: 'corsproxy.io', url: `https://corsproxy.io/?url=${encodeURIComponent(url)}` },
+        { name: 'allorigins', url: `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}` },
+        { name: 'codetabs', url: `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}` },
+      ];
+      for (const p of proxies) {
+        try {
+          const r = await fetchWithTimeout(p.url, {}, 9000);
+          if (!r.ok) { hlog(`HTTP ${r.status} via ${p.name}: ${shortUrl}`); continue; }
+          const json = await safeJson(r);
+          hlog(`OK via ${p.name}: ${shortUrl}`);
+          return json;
+        } catch (e) { hlog(`${p.name} failed (${e.message}): ${shortUrl}`); continue; }
+      }
+      throw new Error('GIS fetch failed: ' + shortUrl);
+    }
+    /* Cache of {base -> {slots}} so repeated toggles don't re-fetch the full
+       layer list from ArcGIS every time. */
+    const _nhcGisLayerCache = {};
+    async function nhcGisLayerMap(base) {
+      if (_nhcGisLayerCache[base]) return _nhcGisLayerCache[base];
+      const d = await fetchGisJson(`${base}/layers?f=json`);
+      const slots = {};
+      for (const lyr of (d.layers || [])) {
+        const m = /^(AT|EP|CP)(\d)\s+(.+)$/.exec(lyr.name || '');
+        if (!m) continue;
+        const slotKey = m[1] + m[2];
+        (slots[slotKey] = slots[slotKey] || {})[m[3]] = lyr.id;
+      }
+      _nhcGisLayerCache[base] = slots;
+      return slots;
+    }
+    /* Multiple independent NHC map services -- tried in order. They're on
+       different domains/infrastructure, so a block on one (e.g. idpgis, which
+       your debug log shows is unreachable through every proxy) doesn't
+       necessarily mean the other is blocked too. prefixMap converts a storm's
+       ATCF basin code (AL/EP/CP) to that service's slot-naming prefix. */
+    const NHC_GIS_SOURCES = [
+      {
+        name: 'mapservices.weather.noaa.gov',
+        base: 'https://mapservices.weather.noaa.gov/tropical/rest/services/tropical/NHC_tropical_weather/MapServer',
+        prefixMap: { AL: 'AT', EP: 'EP', CP: 'CP' },
+      },
+      {
+        name: 'idpgis (Atlantic)',
+        base: 'https://idpgis.ncep.noaa.gov/arcgis/rest/services/NWS_Forecasts_Guidance_Warnings/NHC_Atl_trop_cyclones/MapServer',
+        prefixMap: { AL: 'AT' },
+      },
+      {
+        name: 'idpgis (E Pacific)',
+        base: 'https://idpgis.ncep.noaa.gov/arcgis/rest/services/NWS_Forecasts_Guidance_Warnings/NHC_E_Pac_trop_cyclones/MapServer',
+        prefixMap: { EP: 'EP' },
+      },
+    ];
+    /* Checks a feature's attributes for anything that identifies this storm --
+       not tied to one exact field name, since different services use
+       different schemas (nhc_wallet_id, idp_source, stormname, ...). */
+    function slotAttrsMatchStorm(attrs, storm, walletPrefix) {
+      if (!attrs) return false;
+      const idU = (storm.id || '').toUpperCase();
+      const nameU = (storm.name || '').toUpperCase().replace(/\s+/g, '');
+      for (const [key, val] of Object.entries(attrs)) {
+        if (val == null) continue;
+        const vs = String(val).toUpperCase().trim();
+        if (!vs) continue;
+        if (vs === walletPrefix) return true;
+        if (idU && vs.includes(idU)) return true;
+        if (nameU && /name/i.test(key) && vs.replace(/\s+/g, '') === nameU) return true;
+      }
+      return false;
+    }
+    /* Draws the past track, forecast track, forecast cone and forecast points
+       for a storm using NHC's live ArcGIS map services (the same data source
+       that powers the official interactive cone map). Tries each source in
+       NHC_GIS_SOURCES until one works. Returns true if anything was drawn. */
+    async function fetchHurricaneTrackV2(storm, color) {
+      const idU = (storm.id || '').toUpperCase();
+      const basin = idU.slice(0, 2);
+      const walletPrefix = idU.slice(0, 4);
+
+      for (const src of NHC_GIS_SOURCES) {
+        const gisPrefix = src.prefixMap[basin];
+        if (!gisPrefix) continue; // this source doesn't cover this basin
+        try {
+          hlog(`trying ${src.name} for ${storm.name} (${idU})…`);
+          const slots = await nhcGisLayerMap(src.base);
+          const candidates = Object.entries(slots).filter(([k]) => k.startsWith(gisPrefix));
+          if (!candidates.length) { hlog(`${src.name}: no ${gisPrefix}# slots in layer list`); continue; }
+          hlog(`${src.name}: ${candidates.length} candidate slot(s): ${candidates.map(c => c[0]).join(', ')}`);
+
+          // Find which storm "slot" currently holds this storm, checked in parallel.
+          const slotChecks = await Promise.all(candidates.map(async ([slotKey, layerMap]) => {
+            const testId = layerMap['Forecast Points'] ?? layerMap['Past Points'] ?? Object.values(layerMap)[0];
+            if (testId == null) return null;
+            try {
+              const d = await fetchGisJson(`${src.base}/${testId}/query?where=1%3D1&outFields=*&resultRecordCount=3&f=json`);
+              const feats = d?.features || [];
+              const matched = feats.some(f => slotAttrsMatchStorm(f.attributes, storm, walletPrefix));
+              hlog(`${src.name} slot ${slotKey}: ${feats.length} feature(s), ${matched ? 'MATCH ✓' : 'no match'}`);
+              return matched ? layerMap : null;
+            } catch (e) { hlog(`${src.name} slot ${slotKey} check failed: ${e.message}`); return null; }
+          }));
+          const matchSlot = slotChecks.find(Boolean);
+          if (!matchSlot) { hlog(`${src.name}: no slot matched ${storm.name}`); continue; }
+          hlog(`${src.name}: matched slot for ${storm.name} ✓ -- drawing…`);
+
+          let drewAnything = false;
+          const layersToDraw = [
+            { key: 'Past Track', kind: 'line', style: { color, weight: 2.5, opacity: 0.9 } },
+            { key: 'Forecast Cone', kind: 'polygon', style: { color, weight: 1, opacity: 0.5, fillColor: color, fillOpacity: 0.12 } },
+            { key: 'Forecast Track', kind: 'line', style: { color, weight: 2.5, opacity: 0.9, dashArray: '6,6' } },
+          ];
+          await Promise.all(layersToDraw.map(async (w) => {
+            const lid = matchSlot[w.key];
+            if (lid == null) { hlog(`${src.name}: slot has no "${w.key}" layer`); return; }
+            try {
+              const gj = await fetchGisJson(`${src.base}/${lid}/query?where=1%3D1&outFields=*&f=geojson&outSR=4326`);
+              if (!gj || !gj.features || !gj.features.length) { hlog(`"${w.key}" query returned 0 features`); return; }
+              const layer = L.geoJSON(gj, { style: w.style }).addTo(ST.map);
+              ST.hurr.tracks.push(layer);
+              hlog(`drew "${w.key}" (${gj.features.length} feature[s]) ✓`);
+              drewAnything = true;
+            } catch (e) { hlog(`failed to draw "${w.key}": ${e.message}`); }
+          }));
+          // Forecast points: small labeled dots at each forecast hour
+          const fpId = matchSlot['Forecast Points'];
+          if (fpId != null) {
+            try {
+              const gj = await fetchGisJson(`${src.base}/${fpId}/query?where=1%3D1&outFields=*&f=geojson&outSR=4326`);
+              let n = 0;
+              for (const f of (gj?.features || [])) {
+                const coords = f.geometry?.coordinates;
+                if (!coords) continue;
+                const [lon, lat] = coords;
+                const p = f.properties || {};
+                const hr = p.fcsthr ?? p.idp_fcst_hour ?? '';
+                const mk = L.circleMarker([lat, lon], {
+                  radius: 5, color: '#fff', weight: 1.5, fillColor: color, fillOpacity: 0.9
+                }).addTo(ST.map);
+                mk.bindTooltip(hr !== '' ? `+${hr}h` : 'Forecast position', { direction: 'top' });
+                ST.hurr.tracks.push(mk);
+                n++;
+              }
+              if (n) { hlog(`drew ${n} forecast point(s) ✓`); drewAnything = true; }
+              else hlog('"Forecast Points" query returned 0 features');
+            } catch (e) { hlog(`failed to draw forecast points: ${e.message}`); }
+          }
+          if (drewAnything) { hlog(`done -- track drawn for ${storm.name} via ${src.name} ✓`); return true; }
+          hlog(`${src.name}: matched a slot but nothing was drawable -- trying next source`);
+        } catch (e) {
+          hlog(`${src.name} failed entirely: ${e.message}`);
+        }
+      }
+      hlog(`all GIS sources exhausted for ${storm.name}`);
+      return false;
+    }
+    /* Fallback track source (older NHC endpoint), used only if the ArcGIS
+       lookup above fails to find or draw anything. Routed through fetchGisJson
+       so it gets the same direct-then-proxy treatment that makes
+       fetchHurricanes() work -- this was previously missing here, which is
+       likely why it was failing outright rather than falling back to a proxy. */
     async function fetchHurricaneTrack(stormId, color) {
       try {
-        const r = await fetchWithTimeout(
-          `https://www.nhc.noaa.gov/storm_graphics/api/${stormId}_5day_pgk.json`, {}, 6000);
-        const d = await safeJson(r);
-        if (!d || !d.features) return;
+        const d = await fetchGisJson(`https://www.nhc.noaa.gov/storm_graphics/api/${stormId}_5day_pgk.json`);
+        if (!d || !d.features) { hlog(`legacy track endpoint returned no features for ${stormId}`); return; }
+        let n = 0;
         for (const f of d.features) {
           const g = f.geometry;
           if (!g) continue;
@@ -18620,8 +18981,10 @@
             const poly = L.polygon(coords, { color, weight: 1, opacity: 0.5, fillColor: color, fillOpacity: 0.1 }).addTo(ST.map);
             ST.hurr.tracks.push(poly);
           }
+          n++;
         }
-      } catch (e) { /* Track unavailable - silent fail */ }
+        hlog(`legacy fallback drew ${n} feature(s) for ${stormId}`);
+      } catch (e) { hlog(`legacy track fetch failed for ${stormId}: ${e.message}`); }
     }
 
     /* =============================================================
