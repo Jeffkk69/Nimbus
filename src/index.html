@@ -713,13 +713,13 @@ main{max-width:640px;margin:0 auto;padding:0 14px 48px}
 .hrs::-webkit-scrollbar{display:none}
 .hin{position:relative;display:flex}
 .hc{width:64px;flex:none;text-align:center}
-.ht{height:22px;font-size:13px;opacity:.85}
+.ht{height:22px;font-size:13px;opacity:.85;margin-top:6px}
 .hi{height:40px;display:flex;align-items:center;justify-content:center}
 .hg{position:relative;height:84px}
 .hg b{position:absolute;left:0;right:0;font-weight:500;font-size:15px}
 .hp{height:20px;font-size:12px;color:#9bd6ff}
 .hw{height:20px;font-size:12px;opacity:.9;display:flex;align-items:center;justify-content:center;gap:3px}
-.curve{position:absolute;left:0;top:62px;pointer-events:none}
+.curve{position:absolute;left:0;top:0;pointer-events:none}
 .curve polyline{fill:none;stroke:rgba(255,255,255,.75);stroke-width:2;stroke-linejoin:round}
 .curve circle{fill:#fff}
 .dr{display:grid;grid-template-columns:50px 34px 40px 34px 1fr 34px;align-items:center;gap:8px;padding:10px 0;border-top:1px solid rgba(255,255,255,.09);width:100%;text-align:left}
@@ -1033,7 +1033,7 @@ function hourly(c){
  const dots=idx.map((i,k)=>`<circle cx="${k*64+32}" cy="${y(H.temperature_2m[i]).toFixed(1)}" r="3"/>`).join('');
  const cols=idx.map((i,k)=>{const wm=wmo(H.weather_code[i],!H.is_day[i]),pp=H.precipitation_probability[i];
   const mid=k>0&&H.time[i].slice(11,13)==='00',dl=mid?(([y,mo,d])=>new Date(y,mo-1,d).toLocaleDateString(undefined,{weekday:'short'}))(H.time[i].slice(0,10).split('-').map(Number)):'';
-  return `<div class="hc"${mid?' style="border-left:1px solid rgba(255,255,255,.35)"':''}><div class="ht">${k===0?'Now':mid?'<b>'+dl+'</b>':hr(H.time[i])}</div><div class="hi">${ic(wm.k,!H.is_day[i],34)}</div><div class="hg"><b style="top:${(y(H.temperature_2m[i])-26).toFixed(0)}px">${fT(H.temperature_2m[i])}</b></div><div class="hq">${fRain(i,H)}</div><div class="hq">${fSnow(i,H)}</div><div class="hp">${pp>=10||fRain(i,H)||fSnow(i,H)?(pp||0)+'%':''}</div><div class="hw">${H.wind_direction_10m&&H.wind_speed_10m[i]!=null?`<svg width="14" height="14" viewBox="0 0 24 24" style="transform:rotate(${(H.wind_direction_10m[i]+180)%360}deg)"><path d="M12 2 19 21 12 17 5 21z" fill="#fff"/></svg><span>${fW(H.wind_speed_10m[i])}</span>`:''}</div></div>`}).join('');
+  return `<div class="hc"${mid?' style="border-left:1px solid rgba(255,255,255,.35)"':''}><div class="hg"><b style="top:${(y(H.temperature_2m[i])-26).toFixed(0)}px">${fT(H.temperature_2m[i])}</b></div><div class="hi">${ic(wm.k,!H.is_day[i],34)}</div><div class="hq">${fRain(i,H)}</div><div class="hq">${fSnow(i,H)}</div><div class="hp">${pp>=10||fRain(i,H)||fSnow(i,H)?(pp||0)+'%':''}</div><div class="hw">${H.wind_direction_10m&&H.wind_speed_10m[i]!=null?`<svg width="14" height="14" viewBox="0 0 24 24" style="transform:rotate(${(H.wind_direction_10m[i]+180)%360}deg)"><path d="M12 2 19 21 12 17 5 21z" fill="#fff"/></svg><span>${fW(H.wind_speed_10m[i])}</span>`:''}</div><div class="ht">${k===0?'Now':mid?'<b>'+dl+'</b>':hr(H.time[i])}</div></div>`}).join('');
  return `<div class="card" data-id="hourly"><h3>Hourly forecast</h3><div class="hrs"><div class="hin" style="width:${n*64}px"><svg class="curve" width="${n*64}" height="${GH}"><polyline points="${pts}"/>${dots}</svg>${cols}</div></div></div>`;
 }
 const dPrec=(D,i,pp)=>{const sn=D.snowfall_sum&&D.snowfall_sum[i]||0,pr=D.precipitation_sum[i]||0,
