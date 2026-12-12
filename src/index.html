@@ -684,6 +684,10 @@ main{max-width:640px;margin:0 auto;padding:0 14px 48px}
 .place span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tools{display:flex;gap:8px}
 .ib{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14)}
+.ib.src{font-size:11px;font-weight:700;letter-spacing:.3px}
+.mr{display:flex;justify-content:space-between;width:100%;padding:12px 0;border-top:1px solid rgba(255,255,255,.12);color:inherit;font:inherit}
+.mr span:first-child{min-width:64px;text-align:left}
+.flex+.mr{margin-top:10px}
 .ib.spin svg{animation:sp 1s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 .dots{display:flex;gap:6px;justify-content:center;padding:4px 0}
@@ -824,6 +828,7 @@ let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add
 /* ---------- settings & units ---------- */
 const US=/^en-(US|LR)|^my/.test(navigator.language||'');
 let S=Object.assign({temp:US?'F':'C',wind:US?'mph':'kmh',precip:US?'in':'mm',press:US?'inHg':'hPa',dist:US?'mi':'km',h12:US,aqi:'auto',map:'dark',nDaily:false,nTime:'07:30',nRain:false,nAlert:false},LS.get('zw.set',{}));
+if(S.src==='gfs')S.src='om';
 const cT=c=>S.temp==='F'?c*1.8+32:c;
 const fT=c=>c==null?'–':Math.round(cT(c))+'°';
 const wU={kmh:['km/h',1],mph:['mph',.621371],ms:['m/s',.277778],kn:['kn',.539957]};
@@ -895,9 +900,136 @@ const I={pin:'<svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path 
 
 /* ---------- state ---------- */
 let places=LS.get('zw.places',[]),cur=LS.get('zw.cur',0),DATA=null,busy=false;
-const ck=p=>'zw.c.'+p.lat.toFixed(2)+','+p.lon.toFixed(2);
+const ck=p=>'zw.c.'+p.lat.toFixed(2)+','+p.lon.toFixed(2)+(S.src&&S.src!=='om'?'.'+S.src:'');
 const save=()=>{LS.set('zw.places',places);LS.set('zw.cur',cur)};
 const hidx=c=>{const t=c.wx.current.time.slice(0,13)+':00',i=c.wx.hourly.time.findIndex(x=>x>=t);return i<0?0:i};
+
+/* ---------- National Weather Service forecast ---------- */
+const SRC={om:['OM','Open-Meteo'],nws:['NWS','National Weather Service']};
+const srcId=()=>SRC[S.src]?S.src:'om';
+function toggleSrc(){
+ if(busy){toast('Still loading. Try again in a moment.');return}
+ S.src=srcId()==='om'?'nws':'om';LS.set('zw.set',S);DATA=LS.get(ck(places[cur]))||DATA;paint();toast('Forecast: '+SRC[S.src][1]);refresh();
+}
+
+const durH=d=>{const m=d.match(/P(?:(\d+)D)?(?:T(?:(\d+)H)?)?/);return Math.max(1,(+m[1]||0)*24+(+m[2]||0))};
+function nwsCode(list,pop,cloud){
+ const sky=cloud==null?null:cloud<20?0:cloud<50?1:cloud<85?2:3;
+ let best=null;
+ for(const x of list||[]){const w=x&&x.weather;if(!w)continue;const lt=/light/.test(x.intensity||''),hv=x.intensity==='heavy';let k=null;
+  if(w==='fog')k=45;else if(w==='freezing_fog')k=48;
+  else if(pop==null||pop>=30){
+   if(w==='thunderstorms')k=95;else if(w==='freezing_rain')k=hv?67:66;else if(w==='freezing_drizzle')k=56;else if(w==='sleet')k=77;
+   else if(w==='snow')k=hv?75:lt?71:73;else if(w==='snow_showers')k=hv?86:85;else if(w==='rain')k=hv?65:lt?61:63;
+   else if(w==='rain_showers')k=hv?82:lt?80:81;else if(w==='drizzle')k=51}
+  if(k!=null&&(best==null||k>best))best=k}
+ return best!=null?best:sky;
+}
+/* lays the NWS grid over the Open-Meteo data, which still supplies what NWS lacks (UV, sunrise, days past NWS range) */
+async function nwsApply(p,wx){
+ const h={headers:{Accept:'application/geo+json'}};
+ const pt=await j(`https://api.weather.gov/points/${p.lat.toFixed(4)},${p.lon.toFixed(4)}`,h);
+ const g=(await j(pt.properties.forecastGridData,h)).properties;
+ const off=(wx.utc_offset_seconds||0)*1000,local=ms=>new Date(ms+off).toISOString().slice(0,13)+':00';
+ const series=(name,spread)=>{const m={};for(const v of (g[name]&&g[name].values)||[]){if(v.value==null)continue;const [t,d]=v.validTime.split('/'),n=durH(d),t0=Date.parse(t);
+   for(let k=0;k<n;k++)m[local(t0+k*3600000)]=spread?v.value/n:v.value}return m};
+ const N={temperature_2m:series('temperature'),apparent_temperature:series('apparentTemperature'),dew_point_2m:series('dewpoint'),cloud_cover:series('skyCover'),
+  wind_speed_10m:series('windSpeed'),wind_direction_10m:series('windDirection'),precipitation_probability:series('probabilityOfPrecipitation'),precipitation:series('quantitativePrecipitation',true)};
+ const snow=series('snowfallAmount',true),gust=series('windGust'),hum=series('relativeHumidity'),wxs=series('weather');
+ const H=wx.hourly;if(!H.time.some(t=>N.temperature_2m[t]!=null))throw new Error('no NWS data');
+ const G=H.wind_gusts_10m=[];
+ H.time.forEach((t,i)=>{
+  for(const key in N)if(N[key][t]!=null&&H[key])H[key][i]=N[key][t];
+  G[i]=gust[t];
+  if(N.temperature_2m[t]==null)return;
+  const code=nwsCode(wxs[t],N.precipitation_probability[t],N.cloud_cover[t]);if(code!=null)H.weather_code[i]=code;
+  if(N.precipitation[t]!=null||snow[t]!=null){const sn=(snow[t]||0)/10,icy=sn>0||SNOW.includes(code);
+   if(H.snowfall)H.snowfall[i]=sn;if(H.rain)H.rain[i]=icy?0:H.precipitation[i];if(H.showers)H.showers[i]=0}
+ });
+ const cu=wx.current,now=cu.time.slice(0,13)+':00',i=H.time.indexOf(now);
+ if(i>=0&&N.temperature_2m[now]!=null){
+  for(const key of ['temperature_2m','apparent_temperature','cloud_cover','wind_speed_10m','wind_direction_10m','precipitation','weather_code'])cu[key]=H[key][i];
+  if(hum[now]!=null)cu.relative_humidity_2m=Math.round(hum[now]);
+  if(gust[now]!=null)cu.wind_gusts_10m=gust[now];
+ }
+ const D=wx.daily,hi={},lo={};
+ for(const v of (g.maxTemperature&&g.maxTemperature.values)||[])if(v.value!=null)hi[local(Date.parse(v.validTime.split('/')[0])).slice(0,10)]=v.value;
+ for(const v of (g.minTemperature&&g.minTemperature.values)||[])if(v.value!=null){const [t,d]=v.validTime.split('/');lo[local(Date.parse(t)+(durH(d)-1)*3600000).slice(0,10)]=v.value}
+ D.time.forEach((day,d)=>{
+  const ix=H.time.map((t,k)=>k).filter(k=>H.time[k].slice(0,10)===day);
+  if(!ix.some(k=>N.temperature_2m[H.time[k]]!=null))return;
+  const col=a=>a?ix.map(k=>a[k]).filter(x=>x!=null):[],max=a=>Math.max(...a),sum=a=>a.reduce((x,y)=>x+y,0);
+  const set=(key,a,fn)=>{if(D[key]&&a.length)D[key][d]=fn(a)};
+  if(hi[day]!=null)D.temperature_2m_max[d]=hi[day];
+  if(lo[day]!=null)D.temperature_2m_min[d]=lo[day];
+  set('apparent_temperature_max',col(H.apparent_temperature),max);set('apparent_temperature_min',col(H.apparent_temperature),a=>Math.min(...a));
+  set('precipitation_probability_max',col(H.precipitation_probability),max);set('precipitation_sum',col(H.precipitation),sum);
+  set('rain_sum',col(H.rain),sum);set('showers_sum',col(H.showers),sum);set('snowfall_sum',col(H.snowfall),sum);
+  set('wind_speed_10m_max',col(H.wind_speed_10m),max);set('wind_gusts_10m_max',col(G),max);
+  const wet=col(H.weather_code).filter(x=>x>=45),cl=col(H.cloud_cover);
+  if(wet.length)D.weather_code[d]=max(wet);else if(cl.length)D.weather_code[d]=nwsCode([],0,sum(cl)/cl.length);
+ });
+ wx.minutely_15=null;
+}
+
+/* ---------- marine ---------- */
+/* lakes have no modelled water temperature, so read the nearest NOAA shore sensor */
+async function nearStations(p,type,maxKm){
+ const key='zw.stn.'+type;let list=LS.get(key);
+ if(!list||Date.now()-list.t>30*86400000){
+  const r=await j('https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json?type='+type);
+  list={t:Date.now(),s:(r.stations||r.stationList||[]).map(x=>[x.id,x.name,+x.lat,+x.lng])};
+  if(list.s.length)LS.set(key,list);
+ }
+ return list.s.map(x=>({id:x[0],name:x[1],km:111*Math.hypot(x[2]-p.lat,(x[3]-p.lon)*Math.cos(p.lat*Math.PI/180))})).filter(x=>x.km<=maxKm).sort((a,b)=>a.km-b.km).slice(0,5);
+}
+async function stationTemp(p){
+ const near=await nearStations(p,'watertemp',80);
+ for(const n of near){
+  try{const r=await j(`https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?station=${n.id}&product=water_temperature&range=24&units=metric&time_zone=gmt&format=json&application=Nimbus`);
+   const x=(r.data||[]).filter(d=>d.v!==''&&isFinite(+d.v)).pop();
+   if(x)return {c:+x.v,name:n.name,km:n.km,at:Date.parse(x.t.replace(' ','T')+'Z')};
+  }catch(e){}
+ }
+ return null;
+}
+/* NOAA high and low tide predictions, in the station's local time */
+async function tides(p){
+ const near=await nearStations(p,'tidepredictions',40),from=new Date(Date.now()-86400000).toISOString().slice(0,10).replace(/-/g,'');
+ for(const n of near.slice(0,3)){
+  try{const r=await j(`https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?station=${n.id}&product=predictions&datum=MLLW&interval=hilo&begin_date=${from}&range=216&units=metric&time_zone=lst_ldt&format=json&application=Nimbus`);
+   const list=(r.predictions||[]).map(x=>({t:x.t.replace(' ','T'),h:+x.v,hi:/^H/.test(x.type)}));
+   if(list.length)return {name:n.name,km:n.km,list};
+  }catch(e){}
+ }
+ return null;
+}
+async function loadSea(p){
+ const [w,tide]=await Promise.all([waves(p).catch(()=>null),tides(p).catch(()=>null)]);
+ if(!w&&!tide)return null;
+ const m=w||{cur:{},hourly:null,daily:{time:[...new Set(tide.list.map(x=>x.t.slice(0,10)))],wave_height_max:[]}};
+ const model=m.cur.sea_surface_temperature!=null||((m.hourly||{}).sea_surface_temperature||[]).some(x=>x!=null);
+ return Object.assign(m,{tide,waves:!!w,model,stn:model?null:await stationTemp(p).catch(()=>null)});
+}
+async function waves(p){
+ const r=await j(`https://marine-api.open-meteo.com/v1/marine?latitude=${p.lat}&longitude=${p.lon}&current=wave_height,wave_direction,wave_period,sea_surface_temperature&hourly=sea_surface_temperature&daily=wave_height_max,wave_direction_dominant,wave_period_max,wind_wave_height_max,swell_wave_height_max,swell_wave_period_max,swell_wave_direction_dominant&forecast_days=7&timezone=auto`);
+ /* the API snaps to the nearest water cell, so skip places that are far from it */
+ const km=111*Math.hypot(r.latitude-p.lat,(r.longitude-p.lon)*Math.cos(p.lat*Math.PI/180));
+ if(!(km<=50)||!r.daily||!r.daily.wave_height_max.some(x=>x!=null))return null;
+  return {cur:r.current||{},daily:r.daily,hourly:r.hourly};
+}
+function seaCard(c){
+ const m=c.sea;if(!m)return '';
+ const td=m.tide,now=c.wx.current.time,today=now.slice(0,10),next=td&&td.list.find(x=>x.t>now),away=km=>Math.round(S.dist==='mi'?km/1.609:km)+(S.dist==='mi'?' mi':' km');
+ const ft=S.dist==='mi',wh=v=>v==null?'–':(ft?(v*3.28084).toFixed(1)+' ft':v.toFixed(1)+' m'),sec=v=>v==null?'–':Math.round(v)+' s',dir=v=>v==null?'–':'From the '+CARD(v);
+ const D=m.daily,H=m.hourly||{time:[]},u=m.cur;
+ const water=d=>{const a=H.time.map((t,k)=>t.slice(0,10)===d?H.sea_surface_temperature[k]:null).filter(x=>x!=null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null};
+ const rows=D.time.filter(d=>d>=today).slice(0,7).map((d,n)=>{const i=D.time.indexOf(d),wv=D.wave_height_max[i]!=null,day=td?td.list.filter(x=>x.t.slice(0,10)===d):[];if(!wv&&!day.length)return '';
+  const tb=day.map(x=>`<div><span>${x.hi?'High':'Low'} tide</span>${hm(x.t)}, ${wh(x.h)}</div>`).join('');
+  return `<button class="mr" data-a="day"><span>${dn(d,n)}</span><span>${wv?'🌊 '+wh(D.wave_height_max[i]):'Tides'}</span><span>${m.model===false?'':'Water '+fT(water(d))}</span></button>
+  <div class="dx" hidden>${tb}${wv?`<div><span>Wave period</span>${sec(D.wave_period_max[i])}</div><div><span>Wave direction</span>${dir(D.wave_direction_dominant[i])}</div><div><span>Swell</span>${wh(D.swell_wave_height_max[i])}, ${sec(D.swell_wave_period_max[i])}</div><div><span>Swell direction</span>${dir(D.swell_wave_direction_dominant[i])}</div><div><span>Wind waves</span>${wh(D.wind_wave_height_max[i])}</div>`:''}</div>`}).join('');
+ return `<div class="card" data-id="marine"><h3>Marine forecast</h3>${next?`<div class="big" style="font-size:22px;margin-bottom:8px">${next.hi?'High':'Low'} tide ${next.t.slice(0,10)===today?'':'tomorrow '}at ${hm(next.t)}, ${wh(next.h)}</div>`:''}${td?`<div class="sm" style="margin-bottom:8px">Tides for ${esc(td.name)}, ${away(td.km)} away</div>`:''}<div class="flex">${m.waves===false?'<div></div>':`<div><div class="sm">Waves now</div><div class="big">${wh(u.wave_height)}</div></div>`}<div style="text-align:right"><div class="sm">Water now</div><div class="big">${fT(m.stn?m.stn.c:u.sea_surface_temperature)}</div></div></div>${m.model===false?`<div class="sm" style="margin-top:6px">${m.stn?`Water measured at ${esc(m.stn.name)}, ${S.dist==='mi'?Math.round(m.stn.km/1.609)+' mi':Math.round(m.stn.km)+' km'} away, ${new Date(m.stn.at).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit',hour12:S.h12})}`:'No recent water temperature from a nearby NOAA sensor'}</div>`:''}${rows}</div>`;
+}
 
 /* ---------- data ---------- */
 async function load(p,force){
@@ -905,12 +1037,16 @@ async function load(p,force){
  if(old&&!force&&Date.now()-old.t<5*60000)return old;
  try{
   const q=`latitude=${p.lat}&longitude=${p.lon}`;
-  const wx=await j(`https://api.open-meteo.com/v1/forecast?${q}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,rain,showers,weather_code,cloud_cover,visibility,wind_speed_10m,wind_direction_10m,uv_index,is_day,dew_point_2m,pressure_msl,snowfall&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,sunrise,sunset,daylight_duration,uv_index_max,precipitation_sum,rain_sum,showers_sum,snowfall_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max&minutely_15=precipitation&forecast_minutely_15=12&forecast_days=10&timezone=auto`);
+  const url=`https://api.open-meteo.com/v1/forecast?${q}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,rain,showers,weather_code,cloud_cover,visibility,wind_speed_10m,wind_direction_10m,uv_index,is_day,dew_point_2m,pressure_msl,snowfall&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,sunrise,sunset,daylight_duration,uv_index_max,precipitation_sum,rain_sum,showers_sum,snowfall_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max&minutely_15=precipitation&forecast_minutely_15=12&forecast_days=10&timezone=auto`;
+  const wx=await j(url);
+  let src='om';
+  if(srcId()==='nws'){const copy=JSON.parse(JSON.stringify(wx));try{await nwsApply(p,copy);Object.assign(wx,copy);src='nws'}catch(e){}}
   const us=/^(America|Pacific)\//.test(wx.timezone||'');
-  const [aq,al]=await Promise.all([
+  const [aq,al,sea]=await Promise.all([
    j(`https://air-quality-api.open-meteo.com/v1/air-quality?${q}&current=us_aqi,european_aqi,pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,alder_pollen,birch_pollen,olive_pollen,grass_pollen,mugwort_pollen,ragweed_pollen&timezone=auto`).catch(()=>null),
-   us?j(`https://api.weather.gov/alerts/active?point=${p.lat.toFixed(4)},${p.lon.toFixed(4)}`,{headers:{Accept:'application/geo+json'}}).catch(()=>null):Promise.resolve(null)]);
-  const c={t:Date.now(),wx,aq:aq&&aq.current?aq.current:null,al:al&&al.features?al.features.map(f=>{const x=f.properties;return {id:f.id,ev:x.event,sev:x.severity,head:x.headline,desc:x.description,ins:x.instruction,end:x.ends||x.expires,src:x.senderName}}):[]};
+   us?j(`https://api.weather.gov/alerts/active?point=${p.lat.toFixed(4)},${p.lon.toFixed(4)}`,{headers:{Accept:'application/geo+json'}}).catch(()=>null):Promise.resolve(null),
+   loadSea(p).catch(()=>null)]);
+  const c={t:Date.now(),src,sea,wx,aq:aq&&aq.current?aq.current:null,al:al&&al.features?al.features.map(f=>{const x=f.properties;return {id:f.id,ev:x.event,sev:x.severity,head:x.headline,desc:x.description,ins:x.instruction,end:x.ends||x.expires,src:x.senderName}}):[]};
   LS.set(k,c);return c;
  }catch(e){return old?Object.assign({},old,{stale:true}):null}
 }
@@ -919,7 +1055,7 @@ async function refresh(force){
  busy=true;spin(true);
  const c=await load(p,force);
  busy=false;spin(false);
- if(c){DATA=c;paint();notifs(c,p);if(c.stale)toast('Offline. Showing saved forecast.')}
+ if(c){DATA=c;paint();notifs(c,p);if(c.stale)toast('Offline. Showing saved forecast.');else if(c.src&&c.src!==srcId())toast(SRC[srcId()][1]+' unavailable. Showing Open-Meteo.')}
  else if(!DATA){DATA=null;paint(true)}
  else toast("Couldn't refresh. Check your connection.");
 }
@@ -1006,7 +1142,7 @@ function nowcast(c){
 /* ---------- cards ---------- */
 function topbar(){
  const p=places[cur];
- return `<div class="top"><button class="place" data-a="places">${I.pin}<span>${esc(p?p.name:'Add a place')}</span></button><div class="tools"><button class="ib" id="rf" data-a="refresh" aria-label="Refresh">${I.ref}</button><button class="ib" data-a="settings" aria-label="Settings">${I.cog}</button></div></div>`+(places.length>1?`<div class="dots">${places.map((_,i)=>`<i class="${i===cur?'on':''}"></i>`).join('')}</div>`:'');
+ return `<div class="top"><button class="place" data-a="places">${I.pin}<span>${esc(p?p.name:'Add a place')}</span></button><div class="tools"><button class="ib src" data-a="source" aria-label="Forecast source: ${SRC[srcId()][1]}. Tap to switch">${SRC[srcId()][0]}</button><button class="ib" id="rf" data-a="refresh" aria-label="Refresh">${I.ref}</button><button class="ib" data-a="settings" aria-label="Settings">${I.cog}</button></div></div>`+(places.length>1?`<div class="dots">${places.map((_,i)=>`<i class="${i===cur?'on':''}"></i>`).join('')}</div>`:'');
 }
 function hero(c){
  const w=c.wx,cu=w.current,D=w.daily,k=wmo(cu.weather_code,!cu.is_day);
@@ -1014,7 +1150,7 @@ function hero(c){
  return `<div class="hero"><div class="temp">${fT(cu.temperature_2m)}</div>${ic(k.k,!cu.is_day,104)}</div>
  <div class="cond">${k.t}</div>
  <div class="hl"><span>Feels like ${fT(cu.apparent_temperature)}</span><span>High ${fT(D.temperature_2m_max[0])}</span><span>Low ${fT(D.temperature_2m_min[0])}</span></div>
- <p class="sum">${summary(c)}</p><div class="upd">${c.stale?'Offline. ':''}Updated ${ago<1?'just now':ago<60?ago+' min ago':Math.round(ago/60)+' h ago'}</div>`;
+ <p class="sum">${summary(c)}</p><div class="upd">${c.stale?'Offline. ':''}${(SRC[c.src]||SRC.om)[1]} · Updated ${ago<1?'just now':ago<60?ago+' min ago':Math.round(ago/60)+' h ago'}</div>`;
 }
 function alerts(c){
  const col={Extreme:'#ff7a6e',Severe:'#ffa45e',Moderate:'#ffd45e'};
@@ -1106,10 +1242,10 @@ function moonCard(){
  const ill=Math.round((1-Math.cos(2*Math.PI*p))/2*100),nf=Math.round(((.5-p+1)%1)*SY),nn=Math.round(((1-p)%1)*SY);
  return `<div class="card" data-id="moon"><h3>Moon</h3><div class="flex"><div><div class="big" style="font-size:26px">${nm}</div><div class="sm">${ill}% illuminated</div><div class="sm">Full moon in ${nf} days, new moon in ${nn} days</div></div><svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="rgba(255,255,255,.14)"/><path d="${lit}" fill="#ece6c4"/></svg></div></div>`;
 }
-const FOOT=`<div class="foot">Weather and air quality: Open-Meteo.com (CC BY 4.0), using national weather services, ECMWF and CAMS models. Radar: <a href="https://www.rainviewer.com" style="color:inherit">RainViewer</a>. Map: OpenStreetMap contributors. US alerts: National Weather Service. Place names: Open-Meteo geocoding and OpenStreetMap Nominatim.</div>`;
+const FOOT=`<div class="foot">Weather and air quality: Open-Meteo.com (CC BY 4.0), using national weather services, ECMWF and CAMS models. Marine: Open-Meteo Marine; tides and lake water temperature: NOAA CO-OPS. Radar: <a href="https://www.rainviewer.com" style="color:inherit">RainViewer</a>. Map: OpenStreetMap contributors. NWS forecast and US alerts: National Weather Service. Place names: Open-Meteo geocoding and OpenStreetMap Nominatim.</div>`;
 
 /* ---------- card order ---------- */
-const DEF=['now','hourly','daily','radar','aq','wind','feels','humidity','uv','dew','pressure','vis','cloud','precip','sun','moon'];
+const DEF=['now','hourly','daily','marine','radar','aq','wind','feels','humidity','uv','dew','pressure','vis','cloud','precip','sun','moon'];
 function order(){const v=LS.get('zw.order',[])||[];return [...v.filter(x=>DEF.includes(x)),...DEF.filter(x=>!v.includes(x))]}
 
 /* ---------- paint ---------- */
@@ -1118,7 +1254,7 @@ function paint(err){
  if(!places.length){h=`<div class="top"><span></span><button class="ib" data-a="settings" aria-label="Settings">${I.cog}</button></div><div class="empty"><h1>Where do you want a forecast?</h1><p style="opacity:.85;margin:0 0 22px">Use your location or search for any city.</p><button class="btn" data-a="gps">Use my location</button><button class="btn ghost" data-a="places">Search for a place</button></div>`;app.innerHTML=h;return}
  if(!DATA){h+=err?`<div class="empty" style="padding-top:60px"><h1>Couldn't load the forecast</h1><p style="opacity:.85">Check your connection, then try again.</p><button class="btn" data-a="refresh">Try again</button></div>`:`<div class="empty" style="padding-top:60px"><h1>Loading forecast</h1></div>`;app.innerHTML=h;return}
  const c=DATA;
- const cm=Object.assign({now:nowcast(c),hourly:hourly(c),daily:daily(c),radar:radarCard(),aq:airCard(c),sun:sunCard(c),moon:moonCard()},details(c));
+ const cm=Object.assign({now:nowcast(c),hourly:hourly(c),daily:daily(c),marine:seaCard(c),radar:radarCard(),aq:airCard(c),sun:sunCard(c),moon:moonCard()},details(c));
  h+=hero(c)+alerts(c)+'<div id="cards">'+order().map(id=>cm[id]||'').join('')+'</div>'+FOOT;
  app.innerHTML=h;scrollTo(0,y);setSky(c);radar(places[cur]);if(!LS.get('zw.hint',0)){LS.set('zw.hint',1);toast('Tip: press and hold a card, then drag to rearrange')}
 }
@@ -1141,7 +1277,7 @@ async function radar(p){
   let fell=false;base.on('tileerror',()=>{if(fell||!MAP)return;fell=true;MAP.removeLayer(base);L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{subdomains:'abc',maxZoom:17,className:S.map==='light'?'':'basemap'}).addTo(MAP)});
   L.circleMarker([p.lat,p.lon],{radius:6,color:'#fff',weight:3,fillColor:'#2d8cff',fillOpacity:1}).addTo(MAP);
   mapLongPress(el);
-  el.closest('#radar').classList.toggle('lt',S.map==='light');storms();alerts();wind();MAP.on('moveend',alertsSoon);MAP.on('moveend',windSoon);
+  el.closest('#radar').classList.toggle('lt',S.map==='light');storms();radarAlerts();wind();MAP.on('moveend',alertsSoon);MAP.on('moveend',windSoon);
   setTimeout(()=>MAP&&MAP.invalidateSize(),200);
  }catch(e){lab.textContent='Map error';return}
  try{
@@ -1194,7 +1330,7 @@ function alDraw(M,feats){
  if(lg){lg.innerHTML=[3,2,1].map(k=>`<span><i style="background:${ALC[k]}"></i>${ALN[k]}</span>`).join('');lg.hidden=false}
  return fs.length;
 }
-async function alerts(toastIt){
+async function radarAlerts(toastIt){
  const M=MAP,btn=$('#rab');if(!M||!btn)return;const my=++alSeq;
  const on=LS.get('zw.alerts',1);btn.style.opacity=on?1:.6;
  if(ALG){try{M.removeLayer(ALG)}catch(e){}ALG=null}
@@ -1213,7 +1349,7 @@ async function alerts(toastIt){
  const n=alDraw(M,c.feats);
  if(!n&&toastIt)toast('No active alerts in this view (US National Weather Service)');
 }
-function alertsSoon(){clearTimeout(alT);alT=setTimeout(()=>{const rc=$('#rc');if(rc&&rc.classList.contains('full'))alerts()},500)}
+function alertsSoon(){clearTimeout(alT);alT=setTimeout(()=>{const rc=$('#rc');if(rc&&rc.classList.contains('full'))radarAlerts()},500)}
 
 /* ---------- animated wind particles (Open-Meteo 10 m wind, no key) ---------- */
 const WCOL=['#a8dcff','#7cf0c9','#d6f06b','#ffc857','#ff7a5c'],WCOLD=['#17407a','#00685a','#4a6600','#a34a00','#a80f1b'],wPal=()=>S.map==='light'?WCOLD:WCOL,WLIM=[3,6,10,15];
@@ -1459,12 +1595,13 @@ async function askNotif(){
 $('#app').addEventListener('click',e=>{
  const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a;
  if(a==='places')placesSheet();else if(a==='settings')settingsSheet();else if(a==='refresh')refresh(true);
+ else if(a==='source')toggleSrc();
  else if(a==='gps')locate();
  else if(a==='day'){const x=t.nextElementSibling;if(x)x.hidden=!x.hidden}
  else if(a==='alert')alertSheet(+t.dataset.i);
  else if(a==='rfull')radarFull(!$('#rc').classList.contains('full'));
  else if(a==='rwind'){LS.set('zw.wind',LS.get('zw.wind',1)?0:1);wind()}
- else if(a==='ralert'){LS.set('zw.alerts',LS.get('zw.alerts',1)?0:1);alerts(true)}
+ else if(a==='ralert'){LS.set('zw.alerts',LS.get('zw.alerts',1)?0:1);radarAlerts(true)}
  else if(a==='rstorm'){LS.set('zw.storms',LS.get('zw.storms',1)?0:1);storms(true)}
  else if(a==='rplay'){RV.play=!RV.play;$('#rpb').innerHTML=RV.play?I.pause:I.play}
 });
