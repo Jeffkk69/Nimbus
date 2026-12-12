@@ -1056,6 +1056,7 @@ async function refresh(force){
  busy=true;spin(true);
  const c=await load(p,force);
  busy=false;spin(false);
+ if(!places[cur]||ck(places[cur])!==ck(p))return refresh(force);
  if(c){DATA=c;paint();notifs(c,p);if(c.stale)toast('Offline. Showing saved forecast.');else if(c.src&&c.src!==srcId())toast(SRC[srcId()][1]+' unavailable. Showing Open-Meteo.')}
  else if(!DATA){DATA=null;paint(true)}
  else toast("Couldn't refresh. Check your connection.");
@@ -1678,8 +1679,11 @@ async function search(v){
   $('#res').innerHTML=found.length?found.map((x,i)=>`<button class="pl" data-a="add" data-i="${i}"><div class="n"><div>${esc(x.name)}</div><div>${esc(x.sub)}</div></div><span style="opacity:.7">Add</span></button>`).join(''):'<div class="sm" style="padding:12px 4px">No places found. Try another spelling.</div>';
  }catch(e){$('#res').innerHTML='<div class="sm" style="padding:12px 4px">Search needs a connection.</div>'}
 }
-function setCur(i){cur=clamp(i,0,places.length-1);save();DATA=LS.get(ck(places[cur]))||null;paint();refresh()}
+let picks=0,locating=false,locAt=0;
+function setCur(i){picks++;cur=clamp(i,0,places.length-1);save();DATA=LS.get(ck(places[cur]))||null;paint();refresh()}
 async function locate(silent){
+ if(silent){if(locating)return;locating=true}
+ const n=picks;
  try{
   let la,lo;const G=plug('Geolocation');
   if(G){const pr=await G.requestPermissions();if(pr.location==='denied'){if(!silent)toast('Location permission is off. Enable it in Android settings.');return}
@@ -1688,10 +1692,19 @@ async function locate(silent){
   let name='My location',sub='';
   try{const g=await j(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&lat=${la}&lon=${lo}`,{headers:{'User-Agent':'NimbusWeather/1.0'}});const a=g.address||{};name=a.city||a.town||a.village||a.suburb||a.municipality||a.county||g.name||name;sub=[a.state,a.country].filter(Boolean).join(', ')}catch(e){}
   const np={gps:true,name,sub,lat:la,lon:lo},gi=places.findIndex(p=>p.gps);
-  if(gi>=0)places[gi]=np;else{places.unshift(np);if(silent)cur++}
-  if(!silent)cur=0;save();closeSheet();
+  if(gi>=0)places[gi]=np;else{places.unshift(np);cur++}
+  if(!silent||n===picks)cur=places.indexOf(np);save();if(!silent)closeSheet();
   if(!silent||cur===places.findIndex(p=>p.gps)){DATA=LS.get(ck(np))||null;paint();refresh()}
  }catch(e){if(!silent)toast("Couldn't get your location")}
+ finally{if(silent){locating=false;locAt=Date.now()}}
+}
+function toHere(){cur=Math.max(0,places.findIndex(p=>p.gps));save();DATA=places[cur]?LS.get(ck(places[cur])):null}
+function resume(){
+ if(locating||Date.now()-locAt<30000)return;
+ const i=places.findIndex(p=>p.gps);
+ if(i>=0&&i!==cur){toHere();paint();refresh()}
+ else if(DATA&&Date.now()-DATA.t>15*60000)refresh();
+ locate(true);
 }
 function alertSheet(i){
  const a=DATA.al[i];openSheet(`<h2>${esc(a.ev)}</h2><div class="sm" style="margin-bottom:12px">${esc(a.src||'')}${a.end?'. Until '+new Date(a.end).toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'}):''}</div><div class="desc">${esc(a.desc||a.head||'')}${a.ins?'\n\n'+esc(a.ins):''}</div>`);
@@ -1778,10 +1791,10 @@ addEventListener('touchstart',e=>{tok=!e.target.closest('.hrs,#rc,#sheet');tx=e.
 addEventListener('touchend',e=>{if(!tok||drag||Date.now()<noClick)return;const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;
  if(Math.abs(dx)>90&&Math.abs(dx)>Math.abs(dy)*2&&places.length>1)setCur((cur+(dx<0?1:places.length-1))%places.length);
  else if(dy>120&&scrollY<=0&&Math.abs(dx)<60){toast('Refreshing');refresh(true)}},{passive:true});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&DATA&&Date.now()-DATA.t>15*60000)refresh()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)resume()});
 const AppP=plug('App');
 if(AppP){AppP.addListener('backButton',()=>{if($('#sheet').classList.contains('on'))closeSheet();else if($('#rc')&&$('#rc').classList.contains('full'))radarFull(false);else AppP.exitApp()});
- AppP.addListener('appStateChange',s=>{if(s.isActive&&DATA&&Date.now()-DATA.t>15*60000)refresh()})}
+ AppP.addListener('appStateChange',s=>{if(s.isActive)resume()})}
 
 /* ---------- long-press to rearrange ---------- */
 let drag=null,lp=null,noClick=0,pt={x:0,y:0},st={x:0,y:0},raf=0,lastSwap=0;
@@ -1827,8 +1840,9 @@ function endDrag(){
 }
 
 /* ---------- start ---------- */
-if(places.length){cur=clamp(cur,0,places.length-1);DATA=LS.get(ck(places[cur]))||null;paint();refresh();if(places.some(p=>p.gps))locate(true)}
+if(places.length){toHere();paint();refresh()}
 else paint();
+locate(true);
 </script>
 </body>
 </html>
