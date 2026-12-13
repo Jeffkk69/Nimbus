@@ -961,7 +961,8 @@ async function nwsApply(p,wx){
   if(!ix.some(k=>N.temperature_2m[H.time[k]]!=null))return;
   const col=a=>a?ix.map(k=>a[k]).filter(x=>x!=null):[],max=a=>Math.max(...a),sum=a=>a.reduce((x,y)=>x+y,0);
   const set=(key,a,fn)=>{if(D[key]&&a.length)D[key][d]=fn(a)};
-  if(hi[day]!=null)D.temperature_2m_max[d]=hi[day];
+  /* high matches the hourly card; NWS's own daytime high only when the hours don't cover the whole day */
+  if(ix.length>=23)D.temperature_2m_max[d]=max(col(H.temperature_2m));else if(hi[day]!=null)D.temperature_2m_max[d]=hi[day];
   if(lo[day]!=null)D.temperature_2m_min[d]=lo[day];
   set('apparent_temperature_max',col(H.apparent_temperature),max);set('apparent_temperature_min',col(H.apparent_temperature),a=>Math.min(...a));
   set('precipitation_probability_max',col(H.precipitation_probability),max);set('precipitation_sum',col(H.precipitation),sum);
