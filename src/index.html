@@ -702,7 +702,7 @@ main{max-width:640px;margin:0 auto;padding:0 14px 48px}
 .card{background:rgba(8,16,32,.28);border:1px solid rgba(255,255,255,.1);border-radius:28px;padding:16px;margin-top:12px;box-shadow:0 10px 28px rgba(0,0,0,.28),0 2px 6px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.12);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .card h3{margin:0 0 12px;font-size:15px;font-weight:500;opacity:.8;display:flex;justify-content:space-between;align-items:center}
 #cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-flow:row dense;gap:8px;margin-top:12px}
-#cards .card{margin:0}#cards .card{grid-column:1/-1}#cards .card.t{grid-column:span 2}#cards .card.h{grid-column:span 3}#cards:not(:has([data-id=moon])) [data-id=sun],#cards:not(:has([data-id=sun])) [data-id=moon]{grid-column:1/-1}.card.h,.card[data-id=aq]{border-radius:16px;padding:10px}.card.h h3,.card[data-id=aq] h3{margin:0 0 4px;font-size:12px}.card.h .sm{font-size:11px;line-height:1.3;margin-top:2px}.card.h .sunsvg{display:block;width:100%;max-width:200px;margin:0 auto}.card.h .times{display:flex;justify-content:space-between;flex-wrap:wrap;column-gap:8px;font-size:14px;white-space:nowrap}.card.h .mn{font-size:15px;line-height:1.2}.card[data-id=aq] .big{font-size:26px}.card[data-id=aq] .scale{margin:6px 0}.card[data-id=aq] .chips{gap:4px;margin-top:4px}.card[data-id=aq] .chip{font-size:11px;padding:2px 7px}.card.t{border-radius:16px;padding:9px;overflow-wrap:break-word}.card.t h3{margin:0 0 3px;font-size:12px;gap:2px;min-height:17px}.card.t .big{font-size:21px;font-weight:400}.card.t .big small{font-size:11px;margin-left:2px}.card.t .sm{font-size:11px;line-height:1.3;margin-top:2px}.card.t h3 svg{width:26px;height:26px;margin:-5px -3px -4px 0;flex:none}
+#cards .card{margin:0}#cards .card{grid-column:1/-1}#cards .card.t{grid-column:span 2}#cards .card.h{grid-column:span 3}#cards .card.t[data-id=vis],#cards .card.t[data-id=cloud]{grid-column:span 3}.card.h,.card[data-id=aq]{border-radius:16px;padding:10px}.card.h h3,.card[data-id=aq] h3{margin:0 0 4px;font-size:12px}.card.h .sm{font-size:11px;line-height:1.3;margin-top:2px}.card.h .sunsvg{display:block;width:100%;max-width:200px;margin:0 auto}.card.h .times{display:flex;justify-content:space-between;flex-wrap:wrap;column-gap:8px;font-size:14px;white-space:nowrap}.card[data-id=aq] .big{font-size:26px}.card[data-id=aq] .scale{margin:6px 0}.card[data-id=aq] .chips{gap:4px;margin-top:4px}.card[data-id=aq] .chip{font-size:11px;padding:2px 7px}.card.t{border-radius:16px;padding:9px;overflow-wrap:break-word}.card.t h3{margin:0 0 3px;font-size:12px;gap:2px;min-height:17px}.card.t .big{font-size:21px;font-weight:400}.card.t .big small{font-size:11px;margin-left:2px}.card.t .sm{font-size:11px;line-height:1.3;margin-top:2px}.card.t h3 svg{width:26px;height:26px;margin:-5px -3px -4px 0;flex:none}
 .card{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.card.drag{position:relative;z-index:30;box-shadow:0 18px 44px rgba(0,0,0,.45);transition:none}body.dragging .card:not(.drag){opacity:.75}.hq{height:18px;font-size:12px;color:#cfe8ff}
 .big{font-size:34px;font-weight:300;line-height:1.15}
 .big small{font-size:15px;opacity:.75;margin-left:4px}
@@ -736,6 +736,10 @@ main{max-width:640px;margin:0 auto;padding:0 14px 48px}
 .dx{margin:4px 0 12px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px}
 .dx>div{padding:10px 14px;border:1px solid rgba(255,255,255,.22);border-radius:16px;background:rgba(8,16,32,.22)}
 .dx>div:last-of-type:nth-of-type(odd){grid-column:1/-1}.dx>.fx{grid-column:1/-1;order:-1;margin:0;padding:10px 14px;border:1px solid rgba(255,255,255,.22);border-radius:16px;background:rgba(8,16,32,.22);font-size:14px;line-height:1.45}
+.dx>.astro{grid-column:1/-1;padding:10px 14px;border:1px solid rgba(255,255,255,.22);border-radius:16px;background:rgba(8,16,32,.22)}
+.srise{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.mrow{display:flex;align-items:center;gap:12px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.14);line-height:1.5}
+.mrow svg{flex:none}
 .dx[hidden]{display:none}
 .dx span{opacity:.7;display:block}
 #rc{padding:12px;backdrop-filter:none;-webkit-backdrop-filter:none}
@@ -1260,7 +1264,7 @@ function daily(c){
  const D=c.wx.daily,n=D.time.length,lo=Math.min(...D.temperature_2m_min),hi=Math.max(...D.temperature_2m_max),rg=Math.max(hi-lo,1);
  const rows=D.time.map((d,i)=>{const wm=wmo(D.weather_code[i],false),a=D.temperature_2m_min[i],b=D.temperature_2m_max[i],pp=D.precipitation_probability_max[i];
   return `<button class="dr" data-a="day"><span>${dn(d,i)}</span>${ic(wm.k,false,30)}<span class="dp">${pp>=10?pp+'%':''}</span><span class="dl">${fT(a)}</span><span class="db"><i style="left:${(a-lo)/rg*100}%;width:${Math.max(4,(b-a)/rg*100)}%;background:linear-gradient(90deg,${tc(a)},${tc(b)})"></i></span><span class="dh">${fT(b)}</span></button>
-  <div class="dx" hidden><div><span>${wm.t}</span>Feels ${fT(D.apparent_temperature_min[i])} to ${fT(D.apparent_temperature_max[i])}</div>${dPrec(D,i,pp)}<div><span>Wind</span>Up to ${fW(D.wind_speed_10m_max[i])} ${wUnit()}, gusts ${fW(D.wind_gusts_10m_max[i])}</div>${D.uv_index_max[i]!=null?`<div><span>UV index</span>${Math.round(D.uv_index_max[i])} peak</div>`:''}${dText(c,i)}</div>`}).join('');
+  <div class="dx" hidden><div><span>${wm.t}</span>Feels ${fT(D.apparent_temperature_min[i])} to ${fT(D.apparent_temperature_max[i])}</div>${dPrec(D,i,pp)}<div><span>Wind</span>Up to ${fW(D.wind_speed_10m_max[i])} ${wUnit()}, gusts ${fW(D.wind_gusts_10m_max[i])}</div>${D.uv_index_max[i]!=null?`<div><span>UV index</span>${Math.round(D.uv_index_max[i])} peak</div>`:''}${astro(c,i)}${dText(c,i)}</div>`}).join('');
  return `<div class="card" data-id="daily"><h3>${n}-day forecast</h3>${rows}</div>`;
 }
 function radarCard(){return `<div class="card" id="rc" data-id="radar"><h3>Radar</h3><div id="radar"><div id="map"></div><canvas id="rprec" hidden></canvas><canvas id="rwind" hidden></canvas><div class="rbar"><button class="rx" data-a="ralert" id="rab">⚠️ Alerts</button><button class="rx" data-a="rprec" id="rpr">🌧️ Precip</button><button class="rx" data-a="rwind" id="rwb">💨 Wind</button><button class="rx" data-a="rstorm" id="rsb">🌀 Storms</button><button class="rx" data-a="rfull" id="rxb">Expand</button></div><div id="rleg"><div class="lg" id="rlg1" hidden></div><div class="lg" id="rlg2" hidden></div><div class="lg" id="rlg3" hidden></div><div class="lg" id="rlg4" hidden></div></div><div class="rctl"><button data-a="rplay" id="rpb" aria-label="Play or pause">${I.play}</button><input type="range" id="rs" min="0" max="0" value="0"><span id="rl">Loading</span></div></div></div>`}
@@ -1300,38 +1304,32 @@ function details(c){
  dew:tile('dew','Dew point',fT(dp),dpn),
  pressure:tile('pressure','Pressure',fPr(cu.pressure_msl),trend),
  vis:tile('vis','Visibility',fV(vis),vn),
- cloud:tile('cloud','Cloud cover',cc+'%',cn),
- precip:(()=>{const dsn=D.snowfall_sum&&D.snowfall_sum[0]||0,drn=D.rain_sum?(D.rain_sum[0]||0)+(D.showers_sum&&D.showers_sum[0]||0):Math.max(0,(D.precipitation_sum[0]||0)-dsn);
-  let hr_=0,hs_=0;for(let k=i;k<Math.min(i+24,H.precipitation.length);k++){const sn=H.snowfall&&H.snowfall[k]||0;hs_+=sn;hr_+=H.rain?(H.rain[k]||0)+(H.showers&&H.showers[k]||0):Math.max(0,(H.precipitation[k]||0)-sn)}
-  const td=pSplit(drn,dsn),nx=pSplit(hr_,hs_),two=td.length>1;
-  const big=two?td.map(x=>`<div style="font-size:.62em;line-height:1.2">${x[1]} <small>${x[0]}</small></div>`).join(''):td[0][1];
-  const title=td.length>1?'Rain and snow':td[0][0]==='snow'?'Snow':'Precipitation';
-  return tile('precip',title,big,'Next 24 hours: '+nx.map(x=>nx.length>1?x[1]+' '+x[0]:x[1]).join(', '))})()};
+ cloud:tile('cloud','Cloud cover',cc+'%',cn)};
  if(H.uv_index[i]==null)all.uv='';if(cu.pressure_msl==null)all.pressure='';if(vis==null)all.vis='';
  return all;
 }
-function sunCard(c){
- const w=c.wx,D=w.daily,now=pm(w.current.time),sr=pm(D.sunrise[0]),ss=pm(D.sunset[0]);
- const f=(now-sr)/(ss-sr),up=f>=0&&f<=1,x=150-130*Math.cos(Math.PI*clamp(f,0,1)),y=100-88*Math.sin(Math.PI*clamp(f,0,1));
- let note;if(up)note=`Sunset in ${dur(ss-now)}`;else if(now<sr)note=`Sunrise in ${dur(sr-now)}`;else note=`Sunrise in ${dur(pm(D.sunrise[1])-now)}`;
- return `<div class="card h" data-id="sun"><h3>Sun</h3><svg class="sunsvg" viewBox="0 0 300 112"><line x1="6" y1="100" x2="294" y2="100" stroke="rgba(255,255,255,.35)" stroke-width="1.5"/><path d="M20 100A130 88 0 0 1 280 100" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="2" stroke-dasharray="4 5"/>${up?`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="#ffc933"/>`:''}</svg><div class="times"><span>↑ ${hm(D.sunrise[0])}</span><span>↓ ${hm(D.sunset[0])}</span></div><div class="sm">${note}</div><div class="sm">${dur(D.daylight_duration[0]*1000)} of daylight</div></div>`;
-}
-function moonCard(){
- const SY=29.530588853,age=(((Date.now()/86400000+2440587.5-2451550.1)%SY)+SY)%SY,p=age/SY,R=26,cx0=32,cy0=32;
+/* moon phase at local noon of the given forecast day */
+function moonInfo(day,off){
+ const SY=29.530588853,t=pm(day+'T12:00')-(off||0)*1000,age=(((t/86400000+2440587.5-2451550.1)%SY)+SY)%SY,p=age/SY,R=26,cx0=32,cy0=32;
  const rx=(R*Math.abs(Math.cos(2*Math.PI*p))).toFixed(1),wax=p<.5;
  const sw2=wax?(p<.25?0:1):(p>.75?1:0),lit=`M${cx0} ${cy0-R}A${R} ${R} 0 0 ${wax?1:0} ${cx0} ${cy0+R}A${rx} ${R} 0 0 ${sw2} ${cx0} ${cy0-R}z`;
  const nm=p<.03||p>.97?'New moon':p<.22?'Waxing crescent':p<.28?'First quarter':p<.47?'Waxing gibbous':p<.53?'Full moon':p<.72?'Waning gibbous':p<.78?'Last quarter':'Waning crescent';
  const ill=Math.round((1-Math.cos(2*Math.PI*p))/2*100),nf=Math.round(((.5-p+1)%1)*SY),nn=Math.round(((1-p)%1)*SY);
- return `<div class="card h" data-id="moon"><h3>Moon</h3><svg width="50" height="50" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="rgba(255,255,255,.14)"/><path d="${lit}" fill="#ece6c4"/></svg><div class="mn">${nm}</div><div class="sm">${ill}% illuminated</div><div class="sm">Full moon in ${nf} days</div><div class="sm">New moon in ${nn} days</div></div>`;
+ const next=(label,n)=>n?`${label} in ${n} day${n===1?'':'s'} (${new Date(pm(day)+n*86400000).toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'})})`:`${label} this day`;
+ return `<div class="mrow"><svg width="50" height="50" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="rgba(255,255,255,.14)"/><path d="${lit}" fill="#ece6c4"/></svg><div><span>Moon</span>${nm}, ${ill}% illuminated<br>${next('Full moon',nf)}<br>${next('New moon',nn)}</div></div>`;
+}
+function astro(c,i){
+ const D=c.wx.daily,rise=D.sunrise&&D.sunrise[i],set=D.sunset&&D.sunset[i],len=D.daylight_duration&&D.daylight_duration[i];
+ return `<section class="astro"><div class="srise"><div><span>Sunrise</span>${rise?hm(rise):'–'}</div><div><span>Sunset</span>${set?hm(set):'–'}</div><div><span>Daylight</span>${len!=null?dur(len*1000):'–'}</div></div>${moonInfo(D.time[i],c.wx.utc_offset_seconds)}</section>`;
 }
 const FOOT=`<div class="foot">Weather and air quality: Open-Meteo.com (CC BY 4.0), using national weather services, ECMWF and CAMS models. Marine: Open-Meteo Marine; tides and lake water temperature: NOAA CO-OPS. Radar: <a href="https://www.rainviewer.com" style="color:inherit">RainViewer</a>. Map: OpenStreetMap contributors. NWS forecast and US alerts: National Weather Service. Place names: Open-Meteo geocoding and OpenStreetMap Nominatim.</div>`;
 
 /* ---------- card order ---------- */
-const DEF=['now','hourly','daily','marine','radar','aq','wind','feels','humidity','uv','dew','pressure','vis','cloud','precip','sun','moon'];
+const DEF=['now','hourly','daily','marine','radar','aq','wind','feels','humidity','uv','dew','pressure','vis','cloud'];
 function order(){const v=LS.get('zw.order',[])||[];return ['now',...v.filter(x=>x!=='now'&&DEF.includes(x)),...DEF.filter(x=>x!=='now'&&!v.includes(x))]}
 
 /* ---------- hidden cards ---------- */
-const CNAME={now:'Next 2 hours',hourly:'Hourly forecast',daily:'Daily forecast',marine:'Marine forecast',radar:'Radar',aq:'Air quality',wind:'Wind',feels:'Feels like',humidity:'Humidity',uv:'UV index',dew:'Dew point',pressure:'Pressure',vis:'Visibility',cloud:'Cloud cover',precip:'Precipitation',sun:'Sunrise and sunset',moon:'Moon'};
+const CNAME={now:'Next 2 hours',hourly:'Hourly forecast',daily:'Daily forecast',marine:'Marine forecast',radar:'Radar',aq:'Air quality',wind:'Wind',feels:'Feels like',humidity:'Humidity',uv:'UV index',dew:'Dew point',pressure:'Pressure',vis:'Visibility',cloud:'Cloud cover'};
 function hidden(){return LS.get('zw.hide',[])||[]}
 
 /* ---------- paint ---------- */
@@ -1340,7 +1338,7 @@ function paint(err){
  if(!places.length){h=`<div class="top"><span></span><button class="ib" data-a="settings" aria-label="Settings">${I.cog}</button></div><div class="empty"><h1>Where do you want a forecast?</h1><p style="opacity:.85;margin:0 0 22px">Use your location or search for any city.</p><button class="btn" data-a="gps">Use my location</button><button class="btn ghost" data-a="places">Search for a place</button></div>`;app.innerHTML=h;return}
  if(!DATA){h+=err?`<div class="empty" style="padding-top:60px"><h1>Couldn't load the forecast</h1><p style="opacity:.85">Check your connection, then try again.</p><p class="sm">${esc(lastErr)}</p><button class="btn" data-a="refresh">Try again</button></div>`:`<div class="empty" style="padding-top:60px"><h1>Loading forecast</h1></div>`;app.innerHTML=h;return}
  const c=DATA;
- const cm=Object.assign({now:nowcast(c),hourly:hourly(c),daily:daily(c),marine:seaCard(c),radar:radarCard(),aq:airCard(c),sun:sunCard(c),moon:moonCard()},details(c));
+ const cm=Object.assign({now:nowcast(c),hourly:hourly(c),daily:daily(c),marine:seaCard(c),radar:radarCard(),aq:airCard(c)},details(c));
  h+=hero(c)+alerts(c)+'<div id="cards">'+order().filter(id=>!hidden().includes(id)).map(id=>cm[id]||'').join('')+'</div>'+FOOT;
  app.style.minHeight=app.offsetHeight+'px';app.innerHTML=h;scrollTo({top:y,left:0,behavior:'instant'});app.style.minHeight='';setSky(c);radar(places[cur]);if(!LS.get('zw.hint',0)){LS.set('zw.hint',1);toast('Tip: press and hold a card, then drag to rearrange')}
 }
