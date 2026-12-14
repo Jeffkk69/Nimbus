@@ -1862,7 +1862,7 @@ $('#app').addEventListener('click',e=>{
  if(a==='places')placesSheet();else if(a==='settings')settingsSheet();else if(a==='refresh')refresh(true);
  else if(a==='source')toggleSrc();
  else if(a==='gps')locate();
- else if(a==='day'){const x=t.nextElementSibling;if(x)x.hidden=!x.hidden}
+ else if(a==='day'){const x=t.nextElementSibling;if(x){const open=x.hidden;if(t.classList.contains('dr'))t.parentElement.querySelectorAll('.dx').forEach(d=>{d.hidden=true});x.hidden=!open}}
  else if(a==='alert')alertSheet(+t.dataset.i);
  else if(a==='rfull')radarFull(!$('#rc').classList.contains('full'));
  else if(a==='rprec'){LS.set('zw.precip',LS.get('zw.precip',1)?0:1);precip()}
