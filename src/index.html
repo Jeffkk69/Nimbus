@@ -1369,13 +1369,15 @@ async function radar(p){
   if(!MAP)return;
   const past=r.radar&&r.radar.past||[];if(!past.length)throw new Error('no frames');
   RV.fr=[...past,...(r.radar.nowcast||[])];RV.host=r.host;
-  RV.ly=RV.fr.map(f=>L.tileLayer(`${r.host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`,{opacity:0,maxNativeZoom:7,maxZoom:10,zIndex:5}).addTo(MAP));
+  RV.ly=RV.fr.map(()=>null);
   $('#rs').max=RV.fr.length-1;showF(past.length-1);precip();
   RV.tm=setInterval(()=>{if(RV.play&&!document.hidden)showF((RV.i+1)%RV.fr.length)},700);
  }catch(e){const l=$('#rl');if(l)l.textContent='Radar unavailable'}
 }
 function showF(i){
- RV.ly.forEach((l,k)=>l.setOpacity(k===i&&!PR.on?.75:0));RV.i=i;PR.want=i;PR.dirty=true;$('#rs').value=i;
+ RV.ly.forEach((l,k)=>{if(l&&k!==i&&MAP&&MAP.hasLayer(l))MAP.removeLayer(l)});/* only the shown frame loads tiles (RainViewer limit: 100 req/IP/min) */
+ if(!PR.on&&MAP&&RV.fr[i]){let l=RV.ly[i];if(!l)l=RV.ly[i]=L.tileLayer(`${RV.host}${RV.fr[i].path}/256/{z}/{x}/{y}/2/1_1.png`,{opacity:.75,maxNativeZoom:7,maxZoom:10,zIndex:5,keepBuffer:1});if(!MAP.hasLayer(l))l.addTo(MAP)}
+ RV.i=i;PR.want=i;PR.dirty=true;$('#rs').value=i;
  const d=Math.round((RV.fr[i].time*1000-Date.now())/60000);
  $('#rl').textContent=d>2?(d<60?`In ${d} min`:`In ${Math.round(d/60)} h`):d>-3?'Now':d>-60?`${-d} min ago`:`${Math.round(-d/60)} h ago`;
 }
@@ -1520,7 +1522,7 @@ function prTile(i,z,x,y){
  const im=new Image();e={ok:false,bad:false,img:im};PR.img.set(key,e);
  if(PR.cors)im.crossOrigin='anonymous';
  im.onload=()=>{e.ok=true;PR.dirty=true};
- im.onerror=()=>{if(PR.cors&&!PR.cf){PR.cf=true;PR.cors=false;PR.img.clear();PR.cache.clear();PR.cur=PR.prev=null;PR.idx=-1}else e.bad=true;PR.dirty=true};
+ im.onerror=()=>{if(PR.cors&&!PR.cf){PR.cf=true;PR.cors=false;PR.img.clear();PR.cache.clear();PR.cur=PR.prev=null;PR.idx=-1}else{e.bad=true;if(!PR.rty)PR.rty=new Set();if(!PR.rty.has(key)){PR.rty.add(key);setTimeout(()=>{if(PR.img.get(key)===e){PR.img.delete(key);PR.cache.clear();PR.dirty=true}},6000)}}PR.dirty=true};
  im.src=`${RV.host}${f.path}/256/${z}/${x}/${y}/2/1_0.png`;
  return e}
 function prTiles(i){
@@ -1567,7 +1569,7 @@ function prBuild(i){
  }
  return{fill:fin,mask:mn,int:inten,w,h}}
 function prGet(i){if(PR.cache.has(i))return PR.cache.get(i);const b=prBuild(i);if(b)PR.cache.set(i,b);return b}
-function prPrefetch(){if(!PR.on)return;for(let i=0;i<RV.fr.length;i++)prTiles(i)}
+function prPrefetch(){clearTimeout(PR.pt);if(!PR.on)return;let k=0;const st=()=>{if(!PR.on||PR.pf!==1||k>=RV.fr.length)return;prTiles(k++);PR.pt=setTimeout(st,2500)};st()}
 /* snow share (0 rain .. 1 snow) from a coarse Open-Meteo temperature grid */
 function prSnowGrid(){
  const M=MAP,cv=PR.cv,c=PR.tg;PR.sg=null;if(!M||!cv||!cv._w||!c)return;
