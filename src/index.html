@@ -1429,7 +1429,6 @@ async function radar(p){
 }
 function showF(i){
  RV.ly.forEach((l,k)=>{if(l&&k!==i&&MAP&&MAP.hasLayer(l))MAP.removeLayer(l)});/* only the shown frame loads tiles (RainViewer limit: 100 req/IP/min) */
- if(!PR.on&&MAP&&RV.fr[i]){let l=RV.ly[i];if(!l)l=RV.ly[i]=L.tileLayer(`${RV.host}${RV.fr[i].path}/256/{z}/{x}/{y}/2/1_1.png`,{opacity:.75,maxNativeZoom:7,maxZoom:10,zIndex:5,keepBuffer:1});if(!MAP.hasLayer(l))l.addTo(MAP)}
  RV.i=i;PR.want=i;PR.dirty=true;$('#rs').value=i;
  const d=Math.round((RV.fr[i].time*1000-Date.now())/60000);
  $('#rl').textContent=d>2?(d<60?`In ${d} min`:`In ${Math.round(d/60)} h`):d>-3?'Now':d>-60?`${-d} min ago`:`${Math.round(-d/60)} h ago`;
@@ -1593,6 +1592,13 @@ function prBuild(i){
  const T=prTiles(i);if(!T)return null;
  if(T.list.some(t=>t.e&&!t.e.ok&&!t.e.bad))return null;
  const W=cv._w,H=cv._h,w=Math.max(8,Math.round(W/2)),h=Math.max(8,Math.round(H/2));
+ const TH=.45,G=PR.gg;
+ if(G===undefined||(G&&!G.ob.contains(M.getBounds())))return null; /* wait for the ground-rain grid */
+ let wet=null,lo=null,la=null;
+ if(G){const ft=RV.fr[i].time;let k=0;G.time.forEach((t,n)=>{if(Math.abs(t-ft)<Math.abs(G.time[k]-ft))k=n});
+  wet=Float32Array.from(G.p,v=>Math.max(v[k-1]||0,v[k]||0,v[k+1]||0)>0?1:0);
+  lo=Array.from({length:w},(_,x)=>(M.containerPointToLatLng([x/w*cv._w,0]).lng-G.W)/(G.E-G.W)*(G.n-1));
+  la=Array.from({length:h},(_,y)=>(M.containerPointToLatLng([0,y/h*cv._h]).lat-G.S)/(G.N-G.S)*(G.n-1))}
  const tc=prMk(w,h),tx=tc.getContext('2d',{willReadFrequently:true});tx.setTransform(w/W,0,0,h/H,0,0);
  for(const t of T.list){if(!t.e||!t.e.ok)continue;const p=M.latLngToContainerPoint(M.unproject([t.x*256,t.y*256],T.z));
   try{tx.drawImage(t.e.img,Math.floor(p.x),Math.floor(p.y),Math.ceil(T.k)+1,Math.ceil(T.k)+1)}catch(e){}}
@@ -1603,17 +1609,20 @@ function prBuild(i){
   const fo=fx.createImageData(w,h),mo=mx.createImageData(w,h),fd=fo.data,md=mo.data,sg=PR.sg;inten=new Float32Array(w*h);
   for(let y=0;y<h;y++){const gy=sg?y/h*(sg.gh-1):0;
    for(let x=0;x<w;x++){
-    const q=y*w+x,o=q*4,a=rd[o+3];if(a<12)continue;
+    const q=y*w+x,o=q*4,a=rd[o+3];if(a<150)continue; /* skip faint fringe/clutter: only real echoes */
     const r=rd[o],g=rd[o+1],b=rd[o+2];let v;
     /* RainViewer "Universal Blue": pale blue = light, deep blue = moderate, yellow/orange/red = heavy */
     if(r>b+30)v=.75+.25*Math.min(1,(255-g)/200);
     else{const lum=(.3*r+.59*g+.11*b)/255;v=Math.max(.15,Math.min(.7,(.92-lum)/.6))}
-    v=Math.max(.12,Math.min(1,v*Math.min(1,.5+a/340)));
+    if(PR.fx&&v<TH&&r<=b+30)continue; /* very light returns: not actual rain/snow */
+    if(wet&&v<.75&&wBil(0,G.n,G.n,lo[x],la[y],wet)<.2)continue; /* nothing reaching the ground here: virga or clutter. Heavy echoes always stay */
+    if(!PR.fx){fd[o]=r;fd[o+1]=g;fd[o+2]=b;fd[o+3]=a*.85;continue}
+    v=Math.max(.2,Math.min(1,v*Math.min(1,.5+a/340)));
     inten[q]=v;
     const s=sg?wBil(0,sg.gw,sg.gh,x/w*(sg.gw-1),gy,sg.a):0,u=Math.pow(v,.9);
     fd[o]=(168-84*u)*(1-s)+(226-76*u)*s;fd[o+1]=(182-84*u)*(1-s)+(234-62*u)*s;fd[o+2]=(212-84*u)*(1-s)+(250-28*u)*s;
     fd[o+3]=(.55+.35*v)*255;
-    md[o]=md[o+1]=md[o+2]=255;md[o+3]=(.45+.55*v)*255}}
+    md[o]=md[o+1]=md[o+2]=255;md[o+3]=Math.max(0,Math.min(1,(v-TH)/.25))*255}}
   const rf=prMk(w,h),rm=prMk(w,h);rf.getContext('2d').putImageData(fo,0,0);rm.getContext('2d').putImageData(mo,0,0);
   prBlur(fx,rf);prBlur(mx,rm);
  }else{ /* tiles not readable (no CORS): uniform tint of the smoothed radar footprint */
@@ -1623,6 +1632,24 @@ function prBuild(i){
  return{fill:fin,mask:mn,int:inten,w,h}}
 function prGet(i){if(PR.cache.has(i))return PR.cache.get(i);const b=prBuild(i);if(b)PR.cache.set(i,b);return b}
 function prPrefetch(){clearTimeout(PR.pt);if(!PR.on)return;let k=0;const st=()=>{if(!PR.on||PR.pf!==1||k>=RV.fr.length)return;prTiles(k++);PR.pt=setTimeout(st,2500)};st()}
+/* surface precipitation grid (Open-Meteo, 15-minute steps): which radar echoes are reaching the ground */
+async function prGround(){
+ const M=MAP;if(!M)return;const vb=M.getBounds();
+ let c=PR.gc&&Date.now()-PR.gc.t<900000&&PR.gc.ob.contains(vb)?PR.gc:null;
+ if(!c){
+  const b=vb.pad(.15),cl=(x,a)=>Math.max(-a,Math.min(a,x)),S0=cl(b.getSouth(),85),N=cl(b.getNorth(),85),W=cl(b.getWest(),180),E=cl(b.getEast(),180),n=10,la=[],lo=[];
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){la.push((S0+(N-S0)*y/(n-1)).toFixed(2));lo.push((W+(E-W)*x/(n-1)).toFixed(2))}
+  try{
+   if(omOut===utcDay())throw new Error('429');
+   const r=await j(`https://api.open-meteo.com/v1/forecast?latitude=${la.join(',')}&longitude=${lo.join(',')}&minutely_15=precipitation&past_minutely_15=12&forecast_minutely_15=8&timeformat=unixtime`);
+   if(!Array.isArray(r)||r.length!==n*n)throw new Error('grid');
+   c={t:Date.now(),ob:b,S:S0,N,W,E,n,time:r[0].minutely_15.time,p:r.map(o=>o.minutely_15.precipitation)};PR.gc=c;
+  }catch(e){c=null}
+  if(M!==MAP)return;
+ }
+ PR.gg=c;PR.cache.clear();PR.dirty=true;
+ const l=$('#rlg4');if(l&&!c){l.innerHTML='<span>Ground check unavailable: showing all radar echoes</span>';l.hidden=false}
+}
 /* snow share (0 rain .. 1 snow) from a coarse Open-Meteo temperature grid */
 function prSnowGrid(){
  const M=MAP,cv=PR.cv,c=PR.tg;PR.sg=null;if(!M||!cv||!cv._w||!c)return;
@@ -1675,6 +1702,7 @@ function prLoop(t){
  /* drops: drawn on a scratch canvas, then clipped to the precipitation mask so they only fall where it rains or snows */
  const dc=PR.dc,dx=dc.getContext('2d'),d=cv._d;
  dx.setTransform(d,0,0,d,0,0);dx.clearRect(0,0,cv._w,cv._h);dx.lineCap='round';dx.fillStyle='#fff';dx.strokeStyle='#fff';dx.lineWidth=1.5;
+ if(!PR.fx)return;
  for(const p of PR.ps){
   p.life+=dt;if(p.life>p.max){prNew(p);continue}
   p.y+=p.vy*dt;p.x+=(p.snow?Math.sin(p.ph+p.life*2.2)*9:p.vx)*dt;
@@ -1690,17 +1718,17 @@ function precip(){
  const on=LS.get('zw.precip',1);btn.style.opacity=on?1:.6;
  if(!RV.fr.length){btn.textContent='🌧️ N/A';return}
  btn.textContent='🌧️ Precip';
- if(!on){prStop();cv.hidden=true;if(lg)lg.hidden=true;showF(RV.i);return}
+ PR.fx=!!on;if(!on&&lg)lg.hidden=true;
  cancelAnimationFrame(PR.raf);cv.hidden=false;if(!prSize())return;
  PR.cv=cv;PR.on=true;PR.vchg=true;PR.t=0;PR.cur=PR.prev=null;PR.idx=-1;PR.dirty=true;PR.fade=1;cv.style.opacity=1;
  showF(RV.i);
  if(!M._pr){M._pr=1;
   M.on('movestart zoomstart',()=>{if(PR.on&&PR.cv)PR.cv.style.opacity=0});
-  M.on('moveend zoomend',()=>{if(!PR.on)return;PR.vchg=true;clearTimeout(PR.tt);PR.tt=setTimeout(prTemp,450)})}
+  M.on('moveend zoomend',()=>{if(!PR.on)return;PR.vchg=true;clearTimeout(PR.tt);PR.tt=setTimeout(()=>{prTemp();prGround()},450)})}
  if(PR.io){try{PR.io.disconnect()}catch(e){}PR.io=null}PR.vis=true;
  if('IntersectionObserver' in window&&$('#rc')){PR.io=new IntersectionObserver(e=>{PR.vis=e[0].isIntersecting});PR.io.observe($('#rc'))}
- if(lg){lg.innerHTML=`<span>Precip</span><span>Light</span><i class="wbar" style="background:linear-gradient(90deg,#a8b6d2,#6e7d9c,#4a566f)"></i><span>Heavy</span><span>❄ snow</span>`;lg.hidden=false}
- prTemp();
+ if(lg&&on){lg.innerHTML=`<span>Precip</span><span>Light</span><i class="wbar" style="background:linear-gradient(90deg,#a8b6d2,#6e7d9c,#4a566f)"></i><span>Heavy</span><span>❄ snow</span>`;lg.hidden=false}
+ prTemp();prGround();
  PR.raf=requestAnimationFrame(prLoop);
 }
 addEventListener('resize',()=>{clearTimeout(PR.rt);PR.rt=setTimeout(()=>{if(PR.on&&MAP){MAP.invalidateSize();precip()}},300)});
