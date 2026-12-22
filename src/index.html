@@ -1635,20 +1635,19 @@ function prPrefetch(){clearTimeout(PR.pt);if(!PR.on)return;let k=0;const st=()=>
 /* surface precipitation grid (Open-Meteo, 15-minute steps): which radar echoes are reaching the ground */
 async function prGround(){
  const M=MAP;if(!M)return;const vb=M.getBounds();
- let c=PR.gc&&Date.now()-PR.gc.t<900000&&PR.gc.ob.contains(vb)?PR.gc:null;
+ let c=PR.gc&&Date.now()-PR.gc.t<1200000&&PR.gc.ob.contains(vb)?PR.gc:null;
  if(!c){
-  const b=vb.pad(.15),cl=(x,a)=>Math.max(-a,Math.min(a,x)),S0=cl(b.getSouth(),85),N=cl(b.getNorth(),85),W=cl(b.getWest(),180),E=cl(b.getEast(),180),n=10,la=[],lo=[];
+  const b=vb.pad(.4),cl=(x,a)=>Math.max(-a,Math.min(a,x)),S0=cl(b.getSouth(),85),N=cl(b.getNorth(),85),W=cl(b.getWest(),180),E=cl(b.getEast(),180),n=6,la=[],lo=[];
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){la.push((S0+(N-S0)*y/(n-1)).toFixed(2));lo.push((W+(E-W)*x/(n-1)).toFixed(2))}
   try{
    if(omOut===utcDay())throw new Error('429');
    const r=await j(`https://api.open-meteo.com/v1/forecast?latitude=${la.join(',')}&longitude=${lo.join(',')}&minutely_15=precipitation&past_minutely_15=12&forecast_minutely_15=8&timeformat=unixtime`);
    if(!Array.isArray(r)||r.length!==n*n)throw new Error('grid');
    c={t:Date.now(),ob:b,S:S0,N,W,E,n,time:r[0].minutely_15.time,p:r.map(o=>o.minutely_15.precipitation)};PR.gc=c;
-  }catch(e){c=null}
+  }catch(e){c=null;if(e.message!=='429'&&!PR.gr){PR.gr=1;setTimeout(()=>{PR.gr=0;if(MAP===M&&!PR.gg)prGround()},5000)}}
   if(M!==MAP)return;
  }
  PR.gg=c;PR.cache.clear();PR.dirty=true;
- const l=$('#rlg4');if(l&&!c){l.innerHTML='<span>Ground check unavailable: showing all radar echoes</span>';l.hidden=false}
 }
 /* snow share (0 rain .. 1 snow) from a coarse Open-Meteo temperature grid */
 function prSnowGrid(){
