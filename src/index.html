@@ -1337,6 +1337,25 @@ const fSnowA=cm=>S.precip==='in'?(cm/2.54).toFixed(1)+' in':(cm<10?cm.toFixed(1)
 const pSplit=(rn,sn)=>{const o=[];if(rn>=.05)o.push(['rain',fR(rn)]);if(sn>=.05)o.push(['snow',fSnowA(sn)]);if(!o.length)o.push(['rain',fR(0)]);return o};
 const unit=v=>String(v).replace(/ (inHg|mmHg|hPa|mi|km|in|mm|cm)$/,'<small>$1</small>');
 const tile=(id,t,b,s,x)=>`<div class="card t" data-id="${id}"><h3>${t}</h3><div class="big">${unit(b)}</div><div class="sm">${s}</div>${x||''}</div>`;
+/* pollen: a seasonal ESTIMATE for the US from the forecast already loaded (no pollen counts, no extra requests) */
+function pollenCard(c){
+  const pl=places[cur];if(!pl)return '';
+  const la=pl.lat,lo=pl.lon,us=(la>24&&la<49.5&&lo>-125&&lo<-66.9)||(la>51&&lo>-170&&lo<-130)||(la>18.5&&la<22.5&&lo>-161&&lo<-154);
+  if(!us)return '';
+  const D=c.wx.daily,now=c.wx.current.time,i=Math.max(0,D.time.indexOf(now.slice(0,10)));
+  const t=new Date(now.slice(0,10)+'T12:00'),doy=(t-new Date(t.getFullYear(),0,0))/864e5;
+  const shift=Math.max(-45,Math.min(30,(la-40)*4)); /* seasons start earlier in the south */
+  const bell=(mid,half)=>Math.max(0,1-Math.pow((doy-mid)/half,2));
+  const F=v=>String((c.wx.current_units||{}).temperature_2m||'').includes('F')?v:v*9/5+32;
+  const hi=F(D.temperature_2m_max[i]),lw=F(D.temperature_2m_min[i]);
+  let w=1,why='';
+  if(hi<=40||lw<=20){w=0;why='Too cold for plants to release much pollen.'}
+  else if((D.precipitation_probability_max||[])[i]>=60){w=.5;why='Rain should help wash pollen out of the air.'}
+  else if((c.wx.current.wind_speed_10m||0)>=15){w=1.15;why='Wind can spread more pollen today.'}
+  const rows=[['Tree',bell(105+shift,55)],['Grass',bell(160+shift,50)],['Weed',bell(250-shift/3,45)]].map(([n,v])=>{v=Math.min(1,v*w);
+    const L=v<.05?0:v<.34?1:v<.67?2:3,col=['#9aa6b8','#7fd69a','#f2c230','#e5483f'][L];
+    return `<div style="display:flex;align-items:center;gap:10px;margin:10px 0"><span style="width:54px">${n}</span><div style="flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.2)"><div style="width:${Math.round(v*100)}%;height:6px;border-radius:3px;background:${col}"></div></div><b style="width:76px;text-align:right">${['Very low','Low','Moderate','High'][L]}</b></div>`}).join('');
+  return `<div class="card" data-id="pollen"><h3>Pollen outlook</h3>${rows}<p class="sm">${why} Estimated from season and weather, not measured counts.</p></div>`}
 function details(c){
  const w=c.wx,cu=w.current,H=w.hourly,D=w.daily,i=hidx(c),today=cu.time.slice(0,10);
  const d=cu.apparent_temperature-cu.temperature_2m;
@@ -1378,11 +1397,11 @@ function astro(c,i){
 const FOOT=`<div class="foot">Weather and air quality: Open-Meteo.com (CC BY 4.0), using national weather services, ECMWF and CAMS models. Marine: Open-Meteo Marine; tides and lake water temperature: NOAA CO-OPS. Radar: <a href="https://www.rainviewer.com" style="color:inherit">RainViewer</a>. Map: OpenStreetMap contributors. NWS forecast and US alerts: National Weather Service. Place names: Open-Meteo geocoding and OpenStreetMap Nominatim.</div>`;
 
 /* ---------- card order ---------- */
-const DEF=['now','hourly','daily','marine','radar','aq','wind','feels','humidity','uv','dew','pressure','vis','cloud'];
+const DEF=['now','hourly','daily','marine','radar','aq','pollen','wind','feels','humidity','uv','dew','pressure','vis','cloud'];
 function order(){const v=LS.get('zw.order',[])||[];return ['now',...v.filter(x=>x!=='now'&&DEF.includes(x)),...DEF.filter(x=>x!=='now'&&!v.includes(x))]}
 
 /* ---------- hidden cards ---------- */
-const CNAME={now:'Next 2 hours',hourly:'Hourly forecast',daily:'Daily forecast',marine:'Marine forecast',radar:'Radar',aq:'Air quality',wind:'Wind',feels:'Feels like',humidity:'Humidity',uv:'UV index',dew:'Dew point',pressure:'Pressure',vis:'Visibility',cloud:'Cloud cover'};
+const CNAME={now:'Next 2 hours',hourly:'Hourly forecast',daily:'Daily forecast',marine:'Marine forecast',radar:'Radar',aq:'Air quality',pollen:'Pollen outlook',wind:'Wind',feels:'Feels like',humidity:'Humidity',uv:'UV index',dew:'Dew point',pressure:'Pressure',vis:'Visibility',cloud:'Cloud cover'};
 function hidden(){return LS.get('zw.hide',[])||[]}
 
 /* ---------- paint ---------- */
@@ -1391,7 +1410,7 @@ function paint(err){
  if(!places.length){h=`<div class="top"><span></span><button class="ib" data-a="settings" aria-label="Settings">${I.cog}</button></div><div class="empty"><h1>Where do you want a forecast?</h1><p style="opacity:.85;margin:0 0 22px">Use your location or search for any city.</p><button class="btn" data-a="gps">Use my location</button><button class="btn ghost" data-a="places">Search for a place</button></div>`;app.innerHTML=h;return}
  if(!DATA){h+=err?`<div class="empty" style="padding-top:60px"><h1>Couldn't load the forecast</h1><p style="opacity:.85">Check your connection, then try again.</p><p class="sm">${esc(lastErr)}</p><button class="btn" data-a="refresh">Try again</button></div>`:`<div class="empty" style="padding-top:60px"><h1>Loading forecast</h1></div>`;app.innerHTML=h;return}
  const c=DATA;
- const cm=Object.assign({now:nowcast(c),hourly:hourly(c),daily:daily(c),marine:seaCard(c),radar:radarCard(),aq:airCard(c)},details(c));
+ const cm=Object.assign({now:nowcast(c),hourly:hourly(c),daily:daily(c),marine:seaCard(c),radar:radarCard(),aq:airCard(c),pollen:pollenCard(c)},details(c));
  h+=hero(c)+alerts(c)+'<div id="cards">'+order().filter(id=>!hidden().includes(id)).map(id=>cm[id]||'').join('')+'</div>'+FOOT;
  app.style.minHeight=app.offsetHeight+'px';app.innerHTML=h;scrollTo({top:y,left:0,behavior:'instant'});app.style.minHeight='';setSky(c);radar(places[cur]);if(!LS.get('zw.hint',0)){LS.set('zw.hint',1);toast('Tip: press and hold a card, then drag to rearrange')}
 }
