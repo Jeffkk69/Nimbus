@@ -1618,7 +1618,7 @@ function prTile(i,z,x,y){
  return e}
 function prTiles(i){
  const M=MAP,f=RV.fr[i];if(!M||!f||!PR.cv||!PR.cv._w)return null;
- const mz=M.getZoom(),z=Math.max(0,Math.min(PZ,Math.round(mz))),b=M.getBounds(),nw=M.project(b.getNorthWest(),z),se=M.project(b.getSouthEast(),z);
+ const mz=M.getZoom(),z=Math.max(0,Math.min(6,Math.round(mz))) /* same source tiles at every close zoom */,b=M.getBounds(),nw=M.project(b.getNorthWest(),z),se=M.project(b.getSouthEast(),z);
  const x0=Math.floor(nw.x/256),x1=Math.floor(se.x/256),y0=Math.max(0,Math.floor(nw.y/256)),y1=Math.min((1<<z)-1,Math.floor(se.y/256));
  if((x1-x0+1)*(y1-y0+1)>36)return null;
  const k=Math.pow(2,mz-z)*256,list=[];
@@ -1626,6 +1626,12 @@ function prTiles(i){
  return{z,k,list}}
 function prBlur(ctx,src){if('filter' in ctx)ctx.filter='blur(1.4px)';ctx.drawImage(src,0,0);if('filter' in ctx)ctx.filter='none'}
 /* one frame -> {fill: coloured smooth area, mask: alpha by intensity, int: intensity grid}; null while tiles are still loading */
+/* shrink K times keeping the strongest echo in each block, so zooming out can't average faint snow away */
+function prPool(src,w,h,K){const out=new Uint8ClampedArray(w*h*4);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let best=(y*K*w*K+x*K)*4;
+    for(let j=0;j<K;j++)for(let i=0;i<K;i++){const o=((y*K+j)*w*K+x*K+i)*4;if(src[o+3]>src[best+3])best=o}
+    const q=(y*w+x)*4;for(let c=0;c<4;c++)out[q+c]=src[best+c]}
+  return out}
 function prBuild(i){
  const M=MAP,cv=PR.cv;if(!M||!cv||!cv._w)return null;
  const T=prTiles(i);if(!T)return null;
@@ -1634,16 +1640,16 @@ function prBuild(i){
  const TH=.45,G=PR.gg;
  if(G===undefined||(G&&!G.ob.contains(M.getBounds())))return null; /* wait for the ground-rain grid */
  let wet=null,lo=null,la=null;
-  const fine=!!G&&M.getZoom()>=6&&(G.E-G.W)/(G.n-1)<=3.5&&(G.N-G.S)/(G.n-1)<=3.5; /* a coarse grid would paint huge false patches */
  if(G){const ft=RV.fr[i].time;let k=0;G.time.forEach((t,n)=>{if(Math.abs(t-ft)<Math.abs(G.time[k]-ft))k=n});
   wet=Float32Array.from(G.p,v=>Math.max(v[k-1]||0,v[k]||0,v[k+1]||0)>0?1:0);
   lo=Array.from({length:w},(_,x)=>(M.containerPointToLatLng([x/w*cv._w,0]).lng-G.W)/(G.E-G.W)*(G.n-1));
   la=Array.from({length:h},(_,y)=>(M.containerPointToLatLng([0,y/h*cv._h]).lat-G.S)/(G.N-G.S)*(G.n-1))}
  const tc=prMk(w,h),tx=tc.getContext('2d',{willReadFrequently:true});tx.setTransform(w/W,0,0,h/H,0,0);
+  const K=3,big=prMk(w*K,h*K),bx=big.getContext('2d',{willReadFrequently:true});bx.imageSmoothingEnabled=false;bx.setTransform(w*K/W,0,0,h*K/H,0,0);
  for(const t of T.list){if(!t.e||!t.e.ok)continue;const p=M.latLngToContainerPoint(M.unproject([t.x*256,t.y*256],T.z));
-  try{tx.drawImage(t.e.img,Math.floor(p.x),Math.floor(p.y),Math.ceil(T.k)+1,Math.ceil(T.k)+1)}catch(e){}}
+  try{for(const g of [tx,bx])g.drawImage(t.e.img,Math.floor(p.x),Math.floor(p.y),Math.ceil(T.k)+1,Math.ceil(T.k)+1)}catch(e){}}
  let rd=null;
- if(PR.cors){try{rd=tx.getImageData(0,0,w,h).data}catch(e){PR.cors=false;PR.cf=true;PR.img.clear();PR.cache.clear();PR.dirty=true;return null}}
+ if(PR.cors){try{rd=prPool(bx.getImageData(0,0,w*K,h*K).data,w,h,K)}catch(e){PR.cors=false;PR.cf=true;PR.img.clear();PR.cache.clear();PR.dirty=true;return null}}
  const fin=prMk(w,h),mn=prMk(w,h),fx=fin.getContext('2d'),mx=mn.getContext('2d');let inten=null;
  if(rd){
   const fo=fx.createImageData(w,h),mo=mx.createImageData(w,h),fd=fo.data,md=mo.data,sg=PR.sg;inten=new Float32Array(w*h);
@@ -1651,7 +1657,7 @@ function prBuild(i){
    for(let x=0;x<w;x++){
     const q=y*w+x,o=q*4,a=rd[o+3];
      const s=sg?wBil(0,sg.gw,sg.gh,x/w*(sg.gw-1),gy,sg.a):0,gv=wet?wBil(0,G.n,G.n,lo[x],la[y],wet):0;
-     const gsn=PR.fx&&fine&&s>=.5&&gv>=.5; /* snow reaching the ground: light snow is often faint on radar */
+     const gsn=PR.fx&&s>=.5; /* cold enough for snow: keep faint echoes, the same at every zoom */
      if(a<150&&!(gsn&&a>=40))continue; /* never draw without a radar echo */ /* skip faint fringe/clutter: only real echoes */
     const r=rd[o],g=rd[o+1],b=rd[o+2];let v;
     /* RainViewer "Universal Blue": pale blue = light, deep blue = moderate, yellow/orange/red = heavy */
@@ -1659,7 +1665,7 @@ function prBuild(i){
     else{const lum=(.3*r+.59*g+.11*b)/255;v=Math.max(.15,Math.min(.7,(.92-lum)/.6))}
     if(gsn)v=a<150?.55:Math.max(v,.55);
      if(PR.fx&&v<TH&&r<=b+30)continue; /* very light returns: not actual rain/snow */
-    if(wet&&v<.75&&gv<.2)continue; /* nothing reaching the ground here: virga or clutter. Heavy echoes always stay */
+    if(!gsn&&wet&&v<.75&&gv<.2)continue; /* nothing reaching the ground here: virga or clutter. Heavy echoes always stay */
     if(!PR.fx){fd[o]=r;fd[o+1]=g;fd[o+2]=b;fd[o+3]=a*.85;continue}
     v=Math.max(.2,Math.min(1,v*Math.min(1,.5+a/340)));if(gsn)v=Math.max(v,.55);
     inten[q]=v;
