@@ -828,6 +828,9 @@ input[type=search],input[type=time]{width:100%;padding:13px 16px;border-radius:1
 .desc{white-space:pre-wrap;font-size:14px;line-height:1.5;opacity:.9}
 #toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#fff;color:#0d1a30;padding:11px 18px;border-radius:16px;font-size:14px;z-index:99;opacity:0;pointer-events:none;transition:opacity .25s;text-shadow:none;max-width:86%}
 #toast.on{opacity:1}
+.torn{filter:drop-shadow(0 0 3px #fff)}
+.torn ellipse{animation:twist .8s ease-in-out infinite alternate}
+@keyframes twist{from{transform:translateX(-3px)}to{transform:translateX(3px)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 svg.ic{overflow:visible}
 </style>
@@ -1173,6 +1176,22 @@ function seed(){
  sprite=s;
 }
 function glow(x,y,r,col,a){const g=cx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(${col},${a})`);g.addColorStop(1,`rgba(${col},0)`);cx.fillStyle=g;cx.fillRect(x-r,y-r,r*2,r*2)}
+/* lightning: a jagged bolt with side branches, drawn on over ~100 ms, then flickering out */
+let bolts=[],boltWait=60;
+function boltPath(x,y,end,spread){const p=[[x,y]];while(y<end){y+=12+Math.random()*22;x+=(Math.random()-.5)*spread;p.push([x,y])}return p}
+function newBolt(){
+  const main=boltPath(W*(.1+Math.random()*.8),-10,HT*(.35+Math.random()*.35),34),br=[];
+  main.forEach((q,n)=>{if(n>2&&n<main.length-3&&Math.random()<.18)br.push({at:n,p:boltPath(q[0],q[1],q[1]+50+Math.random()*90,46)})});
+  return {main,br,age:0}}
+function drawBolts(dt){
+  if((boltWait-=dt)<=0){bolts.push(newBolt());flash=1;boltWait=150+Math.random()*270}
+  bolts=bolts.filter(b=>(b.age+=dt)<28);
+  bolts.forEach(b=>{
+    const grow=Math.min(1,b.age/6),a=b.age<6?1:Math.max(0,1-(b.age-6)/22)*(b.age>11&&b.age<15?.25:1),n=Math.ceil(b.main.length*grow);
+    const line=(pts,w,col)=>{if(pts.length<2)return;cx.strokeStyle=col;cx.lineWidth=w;cx.beginPath();pts.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.stroke()};
+    cx.save();cx.globalAlpha=a;cx.lineCap='round';cx.lineJoin='round';
+    [[9,'rgba(150,170,255,.25)'],[4,'rgba(200,215,255,.6)'],[1.8,'#fff']].forEach(([w,col])=>{line(b.main.slice(0,n),w,col);b.br.forEach(r=>{if(r.at<n)line(r.p,w*.55,col)})});
+    cx.restore()})}
 function frame(t){
  requestAnimationFrame(frame);
  if(document.hidden||!cx)return;
@@ -1189,7 +1208,7 @@ function frame(t){
  if(k==='fog'){const g=cx.createLinearGradient(0,HT*.25,0,HT);g.addColorStop(0,'rgba(235,240,245,0)');g.addColorStop(1,'rgba(225,232,240,.38)');cx.fillStyle=g;cx.fillRect(0,0,W,HT)}
  if(k==='rain'||k==='storm'){cx.strokeStyle='rgba(210,230,255,.42)';cx.lineWidth=1.2;cx.beginPath();parts.forEach(p=>{const L=12+p.r*14;p.y+=(14+p.v*10)*dt*mv;p.x-=2.5*dt*mv;if(p.y>HT||p.x<-10){p.y=-20;p.x=Math.random()*(W+60)}cx.moveTo(p.x,p.y);cx.lineTo(p.x-2,p.y+L)});cx.stroke()}
  else if(k==='snow'){cx.fillStyle='rgba(255,255,255,.85)';parts.forEach(p=>{p.y+=(.8+p.v*1.2)*dt*mv;p.x+=Math.sin(t/1200+p.r*9)*.5*mv;if(p.y>HT){p.y=-6;p.x=Math.random()*W}cx.beginPath();cx.arc(p.x,p.y,1+p.r*2.6,0,7);cx.fill()})}
- if(k==='storm'&&!RM){if(flash<=0&&Math.random()<.004*dt)flash=1;if(flash>0){cx.fillStyle=`rgba(235,240,255,${flash*.5})`;cx.fillRect(0,0,W,HT);flash-=.06*dt}}
+ if(k==='storm'&&!RM){if(flash>0){cx.fillStyle=`rgba(235,240,255,${flash*.35})`;cx.fillRect(0,0,W,HT);flash-=.06*dt}drawBolts(dt)}else{bolts=[];flash=0}
 }
 function setSky(c){
  SK=skyOf(c);const p=pal(SK.kind,SK.phase),r=document.documentElement.style;
@@ -1484,6 +1503,7 @@ function alDraw(M,feats){
   style:f=>{const q=f.properties||{};return{color:'#4a4a4a',weight:/tornado/i.test(alName(q))?1.6:.6,opacity:.85,fillColor:ALC[alSev(q)],fillOpacity:.5,bubblingMouseEvents:false}},
   onEachFeature:(f,l)=>{l.on('click',e=>alPop(e.latlng));l.on('contextmenu',e=>mapPinAt(e.latlng))}
  }).addTo(M);
+ tornMarks(ALG,fs);
  if(lg){lg.innerHTML=[3,2,1].map(k=>`<span><i style="background:${ALC[k]}"></i>${ALN[k]}</span>`).join('');lg.hidden=false}
  return fs.length;
 }
@@ -1706,6 +1726,25 @@ function prNew(p,init){
  p.x=x;p.y=y;p.snow=sn;p.vy=sn?10+Math.random()*12:55+Math.random()*45;p.vx=sn?0:p.vy*.18;p.len=5+Math.random()*6;p.r=.9+Math.random()*1.5;
  p.max=sn?2.6+Math.random()*2.4:.7+Math.random()*.6;p.life=init?Math.random()*p.max:0;p.ph=Math.random()*6.283;return p}
 function prSeed(){const cv=PR.cv;if(!cv||!cv._w)return;const N=Math.max(150,Math.min(520,Math.round(cv._w*cv._h/800)));PR.ps=Array.from({length:N},()=>prNew({},true))}
+/* map lightning: simulated strikes inside heavy rain echoes (not measured strike locations) */
+let MB=null,mbWait=1;
+function mapBolt(ctx,c,W,H,d,dt){
+  if(RM)return;
+  if(!c.hot){c.hot=[];if(c.int)for(let q=0;q<c.int.length;q++)if(c.int[q]>=.72){const x=(q%c.w+.5)/c.w,y=((q/c.w|0)+.5)/c.h;if(prSnow(x*PR.cv._w,y*PR.cv._h)<.3)c.hot.push([x,y])}}
+  if(!c.hot.length){MB=null;return}
+  if((mbWait-=dt)<=0){const h=c.hot[Math.random()*c.hot.length|0],ex=h[0]*W,ey=h[1]*H,pts=[[ex,ey]];let x=ex,y=ey;
+    for(let i=0;i<6;i++){x+=(Math.random()-.5)*16*d;y-=(6+Math.random()*6)*d;pts.unshift([x,y])}
+    MB={pts,c,age:0};mbWait=.6+Math.random()*1.8}
+  if(!MB||MB.c!==c)return;
+  if((MB.age+=dt)>.45){MB=null;return}
+  ctx.save();ctx.globalAlpha=MB.age<.12?1:Math.max(0,1-(MB.age-.12)/.33);ctx.lineCap=ctx.lineJoin='round';
+  [[6,'rgba(255,220,80,.45)'],[3,'#ffd21f'],[1.2,'#fff']].forEach(([w,col])=>{ctx.strokeStyle=col;ctx.lineWidth=w*d;ctx.beginPath();MB.pts.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.stroke()});
+  ctx.restore()}
+/* animated funnel on each active NWS tornado warning */
+const TORN=`<svg class="torn" viewBox="0 0 40 44" width="40" height="44">${[[4,34],[11,28],[18,21],[25,15],[32,9],[39,4]].map(([y,w],i)=>`<ellipse style="animation-delay:-${i*.13}s" cx="20" cy="${y}" rx="${w/2}" ry="3" fill="none" stroke="#3b3f4a" stroke-width="2.6"/>`).join('')}</svg>`;
+function tornMarks(G,fs){fs.filter(f=>/tornado warning/i.test(alName(f.properties||{}))).forEach(f=>{
+  const ll=L.geoJSON(f).getBounds().getCenter();
+  G.addLayer(L.marker(ll,{interactive:false,icon:L.divIcon({className:'',html:TORN,iconSize:[40,44],iconAnchor:[20,40]})}))})}
 function prLoop(t){
  const cv=PR.cv;if(!PR.on||!cv||PR.cv!==cv||!cv.isConnected)return;
  PR.raf=requestAnimationFrame(prLoop);
@@ -1735,6 +1774,7 @@ function prLoop(t){
  }
  dx.setTransform(1,0,0,1,0,0);dx.globalAlpha=1;dx.globalCompositeOperation='destination-in';dx.drawImage(c.mask,0,0,dc.width,dc.height);dx.globalCompositeOperation='source-over';
  ctx.drawImage(dc,0,0);
+ mapBolt(ctx,c,W,H,d,dt);
 }
 function precip(){
  const M=MAP,btn=$('#rpr'),cv=$('#rprec'),lg=$('#rlg4');if(!M||!btn||!cv)return;
